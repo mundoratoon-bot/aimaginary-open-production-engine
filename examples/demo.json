@@ -1,0 +1,9 @@
+{
+  "title": "The Paper Lantern",
+  "fps": 24,
+  "locks": {"prop": "One amber paper lantern with a black wire handle", "location": "Empty neutral studio, dark blue backdrop"},
+  "shots": [
+    {"id": "S01", "frames": 72, "action": "Lantern lights up on a table", "camera": "Macro push-in", "locks": ["prop", "location"]},
+    {"id": "S02", "frames": 96, "action": "Reveal lantern against the studio backdrop", "camera": "Slow dolly out", "locks": ["prop", "location"]}
+  ]
+}
