@@ -226,7 +226,7 @@ for i in range(N):
     cam.data.keyframe_insert('lens',frame=f); cam.data.keyframe_insert('clip_start',frame=f)
     lid.rotation_euler=(-lidang(T[i]),0,0); lid.keyframe_insert('rotation_euler',frame=f)
 for o in(head,lips,brows):   # the lower lid is out of frame once the iris fills it
-    for f,h in((1,False),(int(22.95*24)+1,True)): o.hide_render=h; o.keyframe_insert('hide_render',frame=f)
+    for f,h in((1,False),(int(23.05*24)+1,True)): o.hide_render=h; o.keyframe_insert('hide_render',frame=f)
 # ---- render settings
 S.render.engine='BLENDER_WORKBENCH'; S.render.fps=FPS; S.frame_start=1; S.frame_end=N
 S.render.resolution_x,S.render.resolution_y=1280,720
