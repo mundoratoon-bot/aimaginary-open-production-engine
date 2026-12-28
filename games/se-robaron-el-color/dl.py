@@ -1,7 +1,5 @@
-import sys,pyarrow.dataset as ds,pyarrow.compute as pc,pyarrow.fs as fs,time,pyarrow.parquet as pq
-import os
+import sys,time,pyarrow.parquet as pq
 W,So,E,N=-79.548,8.940,-79.500,8.990
-s3=fs.S3FileSystem(anonymous=True,region='us-west-2',proxy_options=os.environ.get('HTTPS_PROXY'),tls_ca_file_path='/root/.ccr/ca-bundle.crt') if False else None
 theme,t=sys.argv[1:]
 from overturemaps import core
 t0=time.time()
