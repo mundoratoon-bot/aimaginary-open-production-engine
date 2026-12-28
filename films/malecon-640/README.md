@@ -17,3 +17,12 @@ Escena de acción de 30 s en La Habana, hecha primero en 3D con código (16:9, 2
 
 ## Cómo se ejecuta
 `d.py <capa>` descarga cada capa en `osm/`, `prep.py` crea `film/data/`, `srv.js` sirve la carpeta y `render.js <ancho> <carpeta> <procesos> <n>` saca los fotogramas de `hav_film.js`. Faltan aquí `three.module.js`, `three.core.js` (r188) y las fuentes, que se copian de una instalación de three.js y de `films/panama-el-ultimo-rey`. `prompts/` guarda las instrucciones para el vídeo realista; `mixhav.py` mezcla el sonido (los archivos de sonido no se incluyen).
+
+## Del código al resultado
+
+1. Cada plano de 6 s se exporta a 1280x720 y se pasa a Happy Wan en modo `video_edit`, a 480p, con el texto de `prompts/`.
+2. `norm.py` limpia y une las tomas: recorta bandas negras, quita los fogonazos en estrella y acorta el plano 4.
+3. `render_wire.js` saca la malla de alambre real de la escena (los fotogramas listados en `need.json`).
+4. `make.sh real.mp4 etiqueta` monta las dos versiones con `edit.py` y `mixfinal.py`: **A**, pantalla partida; **B**, cómo se hizo y resultado completo.
+
+Las tomas, los sonidos, las fuentes y los vídeos no se guardan aquí.
