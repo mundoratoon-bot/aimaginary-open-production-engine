@@ -26,3 +26,5 @@ Escena de acción de 30 s en La Habana, hecha primero en 3D con código (16:9, 2
 4. `make.sh real.mp4 etiqueta` monta las dos versiones con `edit.py` y `mixfinal.py`: **A**, pantalla partida; **B**, cómo se hizo y resultado completo.
 
 Las tomas, los sonidos, las fuentes y los vídeos no se guardan aquí.
+
+Acabado: las tomas unidas se reescalan una sola vez a 1080p con Topaz, y antes de `make.sh` se les da definición y grano: `ffmpeg -i R1080.mp4 -vf "unsharp=5:5:0.55:3:3:0,noise=c0s=5:c0f=t" -crf 12 RF.mp4`.
