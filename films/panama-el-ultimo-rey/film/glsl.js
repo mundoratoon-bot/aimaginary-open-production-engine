@@ -1,6 +1,6 @@
 export const COMMON=`
 precision highp float; precision highp sampler2D;
-uniform vec3 uCam,uSun; uniform float uTime,uDrain,uClipY; uniform sampler2D uSky,uSh0,uSh1,uMask; uniform mat4 uShM0,uShM1; uniform vec4 uExt;
+uniform vec3 uCam,uSun; uniform float uTime,uDrain,uClipY; uniform sampler2D uSky,uSh0,uSh1,uMask; uniform mat4 uShM0,uShM1; uniform vec4 uExt,uWv,uCd;
 const float PI=3.14159265;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -19,10 +19,16 @@ vec3 fog(vec3 c,vec3 w){vec3 v=w-uCam;float d=length(v);vec3 r=v/d;float hh=exp(
 vec3 amb(vec3 n){return mix(vec3(.30,.27,.23),vec3(.40,.58,.92),n.y*.5+.5)*.72;}
 vec3 lit(vec3 al,vec3 n,float s){return al*(SUNC*max(dot(n,uSun),0.)*s+amb(n))*.42;}
 // "sin color": the story's reveal. Everything but the bus loses its colour.
-vec3 drain(vec3 c){float l=dot(c,vec3(.25,.65,.10));return mix(c,vec3(l)*vec3(.88,.94,1.)*.50,uDrain);}
+vec3 drain(vec3 c,vec3 w){if(uDrain<.001)return c;float d=length(w.xz-uWv.xy);float R=uWv.z;float w0=80.+R*.05;float i=1.-smoothstep(R-w0,R,d);float k=uWv.w>.5?1.-i:i;float l=dot(c,vec3(.25,.65,.10));
+ vec3 q=mix(c,vec3(l)*vec3(.88,.94,1.)*.50,k*uDrain);float e=(d-R)/(w0*.55);return q+exp(-e*e)*(uWv.w>.5?vec3(1.5,.75,.14):vec3(.9,.95,1.1))*.55*step(R,40000.)*(.35+l);}
+vec3 code(vec3 c,vec3 w,float ln,vec3 tint){if(uCd.z<.5)return c;float d=length(w.xz-uCam.xz);float a=1.-smoothstep(uCd.x-120.,uCd.x,d),b=1.-smoothstep(uCd.y-90.,uCd.y,d);float k=a*(1.-b);
+ vec3 q=mix(c,vec3(.003,.012,.028)+tint*ln*1.5,k);float e1=(d-uCd.x)/(60.+uCd.x*.03),e2=(d-uCd.y)/(50.+uCd.y*.03);return q+(exp(-e1*e1)*step(uCd.x,20000.)*vec3(.12,.8,1.2)+exp(-e2*e2)*step(uCd.y,20000.)*vec3(1.2,.55,.12))*(.25+ln)*.9;}
+const vec3 CY=vec3(.10,.78,1.05),AM=vec3(1.1,.55,.12);
+`;
+export const GROW=`uniform vec4 uCd; uniform vec3 uCam; float gr(vec2 p){if(uCd.z<.5)return 1.;float x=uCd.y-length(p-uCam.xz);if(x<-300.)return 1.;if(x<0.)return max(-x/300.,.02);float t=min(x/(500.+uCd.y*.12),1.)-1.;return max(1.+2.2*t*t*t+1.2*t*t,.02);}
 `;
 export const VS=(extra='',body='')=>`
-uniform float uClipY; out vec3 vW; ${extra}
+${GROW} uniform float uClipY; out vec3 vW; ${extra}
 void main(){ vec4 w=modelMatrix*vec4(position,1.); ${body}
  #ifdef USE_INSTANCING
   w=modelMatrix*instanceMatrix*vec4(position,1.);
@@ -72,7 +78,8 @@ void main(){ if(vW.y<uClipY)discard;
   }
   col*=mix(.62,1.,smoothstep(0.,min(H*.5,16.),v));
  }
- o=vec4(drain(fog(col,vW)),1.); }`;
+ float cl=.10; if(n.y<.7){vec2 cc=abs(fract(vec2(vA.x/3.4,vA.y/3.35))-.5);float lp=length(fwidth(vW));float g1=max(smoothstep(.5-.03-lp*.25,.5,cc.x),smoothstep(.5-.03-lp*.25,.5,cc.y))*smoothstep(2.6,.3,lp);cl=.10+g1*.55+smoothstep(1.1+lp,.2,vA.w-vA.y)*.9;}else cl=.16;
+ o=vec4(drain(code(fog(col,vW),vW,cl,CY),vW),1.); }`;
 export const GROUND=`
 in vec3 vW; out vec4 o; uniform sampler2D uRefl; uniform vec2 uRes; uniform float uMirror;
 void main(){ if(uMirror>.5)discard;
@@ -88,13 +95,14 @@ void main(){ if(uMirror>.5)discard;
    col+=smoothstep(.40,.46,m.r)*smoothstep(.62,.5,m.r+wn)*.12;
  }else{ float nz=fbm(vW.xz*.05),nf=fbm(vW.xz*.9); vec3 gr=mix(vec3(.075,.135,.035),vec3(.17,.22,.07),nz)*(.6+.7*nf); vec3 ur=mix(vec3(.30,.285,.26),vec3(.21,.21,.21),nz)*(.75+.45*nf);
    float veg=smoothstep(.35,.65,m.g+ (nz-.55)*1.1); vec3 al=mix(ur,gr,veg); if(m.r>.12)al=mix(al,vec3(.33,.31,.28)*(.6+.8*nf),smoothstep(.12,.3,m.r)); col=lit(al,normalize(mix(n,vec3(0,1,0),.3)),sd); }
- o=vec4(drain(fog(col,vW)),1.); }`;
+ vec2 gq=abs(fract(vW.xz/50.)-.5),gw=fwidth(vW.xz/50.);float gl=max(smoothstep(.5-gw.x*1.6,.5,gq.x),smoothstep(.5-gw.y*1.6,.5,gq.y))*smoothstep(.45,.05,max(gw.x,gw.y));
+ o=vec4(drain(code(fog(col,vW),vW,.02+gl*(wat>.5?.28:.18),CY),vW),1.); }`;
 export const ROAD=`
 in vec3 vW; in vec4 vA; out vec4 o;
 void main(){ if(vW.y<uClipY)discard; float x=vA.x*.5*vA.z; float w=vA.z; float y=vA.y; float px=max(length(fwidth(vW)),.001); float lod=smoothstep(1.2,.12,px);
  float nf=fbm(vW.xz*1.4),nz=fbm(vW.xz*.06); vec3 a=vec3(.125,.125,.13)*(.75+.35*nf+.3*nz); if(w<5.)a=vec3(.26,.25,.24)*(.7+.5*nf);
  if(w>=8.){ float lanes=floor(w/3.4+.4); float lw=w/lanes; float q=(vA.x*.5+.5)*lanes; float e=abs(q-floor(q+.5))*lw; bool in_=q>.5&&q<lanes-.5; float ln=smoothstep(.09+px*.5,.05,e)*step(fract(y/9.),.42)*(in_?1.:0.); ln=max(ln,smoothstep(.08+px*.5,.05,abs(abs(x)-(w*.5-.45)))); a=mix(a,vec3(.72,.71,.66),ln*lod*.85*(.6+.5*nf)); a*=1.-.16*lod*smoothstep(.5,.1,abs(abs(fract(q)-.5)-.24)); }
- vec3 n=vec3(0,1,0); float sd=shadow(vW,n); vec3 c=lit(a,n,sd); vec3 V=normalize(uCam-vW); c+=sky(reflect(-V,n))*pow(1.-max(V.y,0.),6.)*.10; o=vec4(drain(fog(c,vW)),1.); }`;
+ vec3 n=vec3(0,1,0); float sd=shadow(vW,n); vec3 c=lit(a,n,sd); vec3 V=normalize(uCam-vW); c+=sky(reflect(-V,n))*pow(1.-max(V.y,0.),6.)*.10; o=vec4(drain(code(fog(c,vW),vW,.55,AM),vW),1.); }`;
 // generic: vertex colour, optional texture, spec
 export const SOLID=`
 in vec3 vW; in vec3 vC; in vec2 vUv2; in vec3 vN; out vec4 o; uniform float uSpec,uKeep,uFoliage,uTexOn,uTwist; uniform sampler2D uTex;
@@ -104,11 +112,11 @@ void main(){ if(vW.y<uClipY)discard; vec3 n=normalize(vN); vec3 V=normalize(uCam
  if(uTwist>.5){ float px=length(fwidth(vW)); vec2 c=vUv2; float f=fract(c.y),g=fract(c.x); float lod=smoothstep(2.4,.4,px); float fr=max(step(f,.13),smoothstep(.05,.02,min(g,1.-g))*.7); gl=1.-fr*lod-.25*(1.-lod); a=mix(vec3(.55,.60,.60),a,gl);}
  if(uFoliage>.5){a*=.45+.95*fbm(vW.xz*1.1+vW.y*.9);}
  float sd=shadow(vW,n); vec3 c=lit(a,n,sd); if(uFoliage>.5)c+=a*SUNC*.10*sd*max(dot(-n,uSun)+.3,0.);
- vec3 r=reflect(-V,n);r.y=abs(r.y); float fr=.05+.95*pow(1.-max(dot(n,V),0.),5.); 
+ vec3 r=reflect(-V,n);r.y=abs(r.y); float fr=.05+.95*pow(1.-max(dot(n,V),0.),5.); bool chr=uKeep>.5&&abs(vC.b-.95)<.004&&abs(vC.r-.92)<.004; if(chr){vec3 e=sky(r);float hz=smoothstep(-.02,.10,reflect(-V,n).y);c=mix(vec3(.05,.05,.055),e*.95,hz)*.9+c*.12+SUNC*pow(max(dot(reflect(-V,n),uSun),0.),220.)*5.*sd;sp=0.;}
  if(uTwist>.5){ c=mix(c,a*.25+mix(sky(r),vec3(.42,.46,.48),smoothstep(.12,0.,r.y)*.5)*(a*1.5+.12)*(.45+fr)*1.35,gl*.9); c+=SUNC*pow(max(dot(r,uSun),0.),300.)*5.*sd*gl; }
  else c+=(sky(r)*fr*1.1+SUNC*pow(max(dot(r,uSun),0.),90.)*sd*.7)*sp;
- vec3 q=fog(c,vW); o=vec4(uKeep>.5?mix(q,c*.74,uDrain):drain(q),1.); }`;
-export const DOME=`in vec3 vW; out vec4 o; void main(){ vec3 d=normalize(vW-uCam); vec3 c=sky(d); c+=SUNC*(smoothstep(.99985,.99995,dot(d,uSun))*20.+pow(max(dot(d,uSun),0.),400.)*.8); o=vec4(drain(c),0.); }`;
+ vec3 q=fog(c,vW); if(uKeep<.5){float tl=uTwist>.5?.10+.8*(1.-gl):.08+.5*pow(1.-max(dot(n,V),0.),2.);q=drain(code(q,vW,tl,CY),vW);}else q=mix(q,c*.80,uDrain); o=vec4(q,1.); }`;
+export const DOME=`in vec3 vW; out vec4 o; void main(){ vec3 d=normalize(vW-uCam); vec3 c=sky(d); c+=SUNC*(smoothstep(.99985,.99995,dot(d,uSun))*20.+pow(max(dot(d,uSun),0.),400.)*.8); vec3 w=uCam+d*mix(9000.,900.,clamp(d.y*1.6,0.,1.));vec2 sg=vec2(atan(d.z,d.x)*12./PI*3.,asin(clamp(d.y,-1.,1.))*24./PI*1.5);vec2 sa=abs(fract(sg)-.5),sw=fwidth(sg);float sl=max(smoothstep(.5-sw.x*1.3,.5,sa.x)*step(sw.x,.3),smoothstep(.5-sw.y*1.3,.5,sa.y));o=vec4(drain(code(c,w,.01+sl*.10,CY),w),0.); }`;
 export const BAKE=`precision highp float; in vec2 vUv2; out vec4 o; uniform vec3 uSun;
 float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}

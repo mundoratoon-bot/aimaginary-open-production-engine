@@ -65,6 +65,8 @@ export function bus(){const m=new MB();const w=[1,1,1];const WH=[.80,.85],uv=(x0
  m.box(x1+1.68,.72,0,.22,.3,2.5,ch);m.box(x0-.1,.72,0,.2,.28,2.5,ch);
  for(const x of[x1+.75,x0+2.1])for(const s of[-1,1]){m.cyl(x,.5,s*1.08,.5,.3,k,'z',22);m.cyl(x,.5,s*1.1,.27,.32,ch,'z',14);}
  m.box((x0+x1)/2,.6,0,L-2,.3,1.9,k);
+ for(const s of[-1,1]){for(const yy of[1.02,2.02])m.box((x0+x1)/2,yy,s*(z+.025),L-.1,.055,.05,ch);for(const x of[x1+.75,x0+2.1]){for(let i=0;i<10;i++){const a=i/10*Math.PI,b=(i+1)/10*Math.PI;m.beam([x+Math.cos(a)*.64,.52+Math.sin(a)*.64,s*1.24],[x+Math.cos(b)*.64,.52+Math.sin(b)*.64,s*1.24],.09,ch,.1);}for(let i=0;i<8;i++){const a=i*.785;m.cyl(x+Math.cos(a)*.17,.5+Math.sin(a)*.17,s*1.27,.028,.05,k,'z',6);}m.box(x-.72,.42,s*1.05,.04,.5,.42,[.7,.05,.04]);}m.beam([x0+.3,y1+.42,s*.75],[x1-2.4,y1+.42,s*.75],.05,ch);for(let i=0;i<5;i++)m.beam([x0+.3+i*1.55,y1+.18,s*.75],[x0+.3+i*1.55,y1+.42,s*.75],.04,ch);m.beam([x1+1.35,1.72,s*.7],[x1+1.2,4.3,s*.95],.025,ch);m.box(x1+1.2,4.25,s*.95,.35,.22,.02,s>0?[.8,.05,.08]:[.1,.2,.8]);}
+ for(let i=0;i<5;i++)m.beam([x0+.3+i*1.55,y1+.42,-.75],[x0+.3+i*1.55,y1+.42,.75],.035,ch);m.box(x1+.75,1.80,0,1.3,.03,.10,ch);m.cyl(x1+1.4,1.88,0,.09,.22,ch,'y',10,.02);
  // twin chrome stacks, roof visor, horns, mirrors, roof lights
  for(const s of[-1,1]){m.cyl(x0-.12,2.5,s*1.0,.09,3.4,ch,'y',12);m.beam([x1+.2,2.2,s*1.2],[x1+.75,2.35,s*1.62],.05,ch);m.box(x1+.78,2.35,s*1.66,.08,.5,.28,k);m.cyl(x1-1.6,3.5,s*.55,.09,1.1,ch,'x',12,.2);}
  m.box(x1+.2,3.02,0,.5,.06,2.4,[1,.75,.02]);for(let i=-3;i<4;i++)m.box(x1-.1,3.44,i*.3,.14,.12,.16,i%2?[2.2,1.2,.1]:[2.0,.1,.08]);
