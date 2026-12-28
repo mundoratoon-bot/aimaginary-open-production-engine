@@ -19,6 +19,9 @@ Voz: clon JUANCA de ElevenLabs (eleven_v4, una sola toma por texto). Sustituye e
 `timeline.js` cámaras, subtítulos y ondas · `film/hud.js` HUD y título · `render.js` fotogramas · `mix.py` mezcla · `audio_v2/` audios originales.
 El fragmento de código que se escribe en pantalla es ilustrativo, no una copia literal del motor.
 
+Dos cierres: solo voz (`timeline.js`) y con avatar (`FILM=timeline_avatar.js node render_av.js 1920 out/final_av 1 0 <tiempos desde 46.33>` y `panel.py`, que coloca el clip del avatar). `pill.py` añade «Comenta 3D».
+`entrega/`: guía en PDF para los seguidores y textos para publicar. Los MP4 y el clip del avatar no se guardan aquí.
+
 ## Reproducir
 
     pip install duckdb overturemaps shapely pillow numpy scipy mapbox_earcut
