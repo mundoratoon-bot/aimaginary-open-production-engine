@@ -20,12 +20,20 @@ CLEAN = {'freezes': [], 'black': [], 'cuts': 0, 'flicker_p95': 0, 'blur_median':
 
 class ShotQcTests(unittest.TestCase):
     def freezes(self, log):
-        with patch.object(shot_qc, 'ff', side_effect=lambda v, vf: (0, log if 'freezedetect' in vf else '')), \
+        with patch.object(shot_qc, 'ff', side_effect=lambda v, vf, *_: (0, log if 'freezedetect' in vf else '')), \
              patch.object(shot_qc, 'has_filter', return_value=False):
             return shot_qc.measure('x.mp4', 4.0)['freezes']
     def test_freeze_running_to_the_end(self): self.assertEqual(self.freezes('freeze_start: 1.0'), [3.0])
     def test_finished_freeze_counted_once(self):
         self.assertEqual(self.freezes('freeze_start: 1.0\nfreeze_duration: 0.8\nfreeze_end: 1.8'), [0.8])
+    def test_short_hold_is_only_a_note(self):
+        r = shot_qc.evaluate(INFO, {**CLEAN, 'freezes': [0.6]})
+        self.assertEqual((r['flags'], r['pass']), (['hold'], True))
+        self.assertFalse(shot_qc.evaluate(INFO, {**CLEAN, 'freezes': [1.2]})['pass'])
+    def test_black_fails_a_shot_but_not_a_film(self):
+        fade = {**CLEAN, 'black': [0.5]}
+        self.assertFalse(shot_qc.evaluate(INFO, fade)['pass'])
+        self.assertTrue(shot_qc.evaluate(INFO, {**fade, 'freezes': [2.0]}, multi_shot=True)['pass'])
     def test_clean_clip_passes(self):
         self.assertTrue(shot_qc.evaluate(INFO, CLEAN, 4, '16:9', True)['pass'])
     def test_missing_audio_fails_only_when_required(self):
