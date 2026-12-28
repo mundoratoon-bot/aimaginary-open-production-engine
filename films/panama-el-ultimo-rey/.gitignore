@@ -1,0 +1,8 @@
+osm/
+out/
+map.png
+node_modules/
+package*.json
+film/data/
+film/three.*.js
+film/*.woff2
