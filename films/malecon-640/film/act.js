@@ -1,0 +1,123 @@
+import * as THREE from './three.module.js';
+import{MB}from'./models.js';
+const v3=(...a)=>new THREE.Vector3(...a);
+const sg=(a,p)=>Math.sign(a)*Math.pow(Math.abs(a),p);
+// smooth grid from a 2-D array of points
+MB.prototype.grid=function(P,col,o={}){const I=P.length,J=P[0].length,N=P.map((r,i)=>r.map((p,j)=>{const a=P[Math.max(0,i-1)][j],b=P[Math.min(I-1,i+1)][j],w=o.closed;const c=r[w?(j-1+J-1)%(J-1):Math.max(0,j-1)],d=r[w?(j+1)%(J-1):Math.min(J-1,j+1)];const n=v3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).cross(v3(d[0]-c[0],d[1]-c[1],d[2]-c[2]));return n.lengthSq()<1e-12?[1,0,0]:n.normalize().toArray();}));
+ for(let i=0;i<I-1;i++)for(let j=0;j<J-1;j++){const c=[P[i][j],P[i+1][j],P[i+1][j+1],P[i][j+1]],m=[0,1,2].map(k=>(c[0][k]+c[1][k]+c[2][k]+c[3][k])/4);if(o.skip&&o.skip(m,i,j))continue;const n=[N[i][j],N[i+1][j],N[i+1][j+1],N[i][j+1]],k=typeof col=='function'?col(m,i,j):col;const u=o.uv?[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(q=>o.uv(P[q[0]][q[1]],...q)):[[0,0],[0,0],[0,0],[0,0]];for(const q of[0,1,2,0,2,3]){this.p.push(...c[q]);this.n.push(...n[q]);this.c.push(...k);this.u.push(...u[q]);}}};
+// hull: sections [x,yBottom,yTop,halfWidth,exponent]
+MB.prototype.hull=function(S,N,col,o={}){if(o.step){const F=[];for(let i=0;i<S.length-1;i++){const n=Math.max(1,Math.round(Math.abs(S[i][0]-S[i+1][0])/o.step));for(let k=0;k<n;k++)F.push(S[i].map((q,j)=>q+(S[i+1][j]-q)*k/n));}F.push(S[S.length-1]);S=F;}const P=S.map(([x,a,b,w,p=2])=>Array.from({length:N+1},(_,j)=>{const t=j/N*Math.PI*2-Math.PI/2;return[x,(a+b)/2+(b-a)/2*sg(Math.sin(t),2/p),w*sg(Math.cos(t),2/p)]}));this.grid(P,col,{closed:1,...o});for(const e of[0,S.length-1])if(!o.open){const r=P[e],c=[S[e][0],(S[e][1]+S[e][2])/2,0];for(let j=0;j<N;j++)this.tri(c,r[j],r[j+1],typeof col=='function'?col(c,e,j):col);}};
+MB.prototype.limb=function(a,b,r1,r2,col,N=9){const A=v3(...a),B=v3(...b),d=B.clone().sub(A).normalize();let s=v3(0,1,0).cross(d);if(s.length()<.05)s=v3(1,0,0).cross(d);s.normalize();const u=d.clone().cross(s);const R=[];for(let k=0;k<=8;k++){const e=k<4?-Math.cos(k/3.999*Math.PI/2):k>4?Math.sin((k-4)/4*Math.PI/2):0;const end=k<4?A:B,r=k<4?r1:r2,q=k<4?Math.sin(k/3.999*Math.PI/2):Math.cos((k-4)/4*Math.PI/2);const c=end.clone().addScaledVector(d,e*r);R.push(Array.from({length:N+1},(_,j)=>{const t=j/N*Math.PI*2;return c.clone().addScaledVector(s,Math.cos(t)*q*r).addScaledVector(u,Math.sin(t)*q*r).toArray();}));}this.grid(R,col,{closed:1});};
+const lathe=(m,x,y,z,pr,col,N=28)=>m.grid(pr.map(([r,h])=>Array.from({length:N+1},(_,j)=>{const t=j/N*Math.PI*2;return[x+Math.cos(t)*r,y+h,z+Math.sin(t)*r]})),col,{closed:1});
+// ---- twin-turboprop tactical transport, original design, no markings. +x forward, +z right, wheels on y=0
+export const RAMP={hx:-4.3,hy:1.06,L:4.45};
+export function plane(){const m=new MB();const A=[.205,.225,.205],B=[.135,.15,.135],D=[.02,.022,.025],U=[.30,.32,.33];
+ const S=[[11.15,1.75,2.05,.12],[10.95,1.45,2.45,.42,2.1],[10.5,1.15,2.85,.80,2.2],[9.8,.95,3.35,1.18,2.3],[9.0,.84,3.98,1.48,2.4],[8.2,.78,4.36,1.62,2.5],[7.2,.75,4.5,1.7,2.6],[4,.75,4.5,1.7,2.6],[0,.75,4.5,1.7,2.6],[-4.3,.75,4.5,1.7,2.6],[-5.4,1.02,4.5,1.66,2.6],[-6.8,1.55,4.49,1.55,2.5],[-8.4,2.2,4.47,1.32,2.4],[-10,2.85,4.44,.98,2.3],[-11.4,3.4,4.4,.58,2.2],[-12.4,3.75,4.32,.2,2],[-12.6,3.95,4.1,.02,2]];
+ const fine=[];for(let i=0;i<S.length-1;i++){const n=Math.max(1,Math.round((S[i][0]-S[i+1][0])/.6));for(let k=0;k<n;k++)fine.push(S[i].map((q,j)=>q+((S[i+1][j]??2)-q)*k/n));}fine.push(S[S.length-1]);
+ m.hull(fine,44,([x,y,z])=>{const w=Math.abs(z);if(x>8.35&&x<10.15&&y>2.75+(x-9)*-.12&&y<3.55&&!(Math.abs(w-.06)<.05)&&!(Math.abs(x-9.35)<.09&&w>.8)&&y>2.72)return D;return y<1.75?U:(Math.sin(x*.9+2*Math.sin(z*1.3+y))+Math.sin(y*2.1+x*.45)>.55?B:A);},{open:1,uv:(p,i,j)=>[100+p[0]+20,100+j*.27],skip:([x,y,z],i,j)=>x<-4.3&&x>-9.7&&(j<12||j>31)});for(const s of[-1,1])m.beam([-4.3,2.45,s*1.69],[-9.7,3.45,s*1.05],.12,B);
+ m.box(11.0,1.9,0,.5,.12,.12,D);
+ // hold
+ const I=[.17,.19,.17],F=[.13,.13,.125];const hw=1.36,x0=-4.35,x1=7.6;m.quad([x0,1.06,-hw],[x1,1.06,-hw],[x1,1.06,hw],[x0,1.06,hw],F);
+ for(const s of[-1,1]){m.quad([x0,1.0,s*hw],[x1,1.0,s*hw],[x1,3.3,s*1.5],[x0,3.3,s*1.5],I);m.quad([x0,3.3,s*1.5],[x1,3.3,s*1.5],[x1,4.15,s*.8],[x0,4.15,s*.8],I);for(let x=x0+.1;x<x1;x+=.62){m.beam([x,1.06,s*(hw-.03)],[x,3.3,s*1.47],.09,[.24,.26,.23]);m.beam([x,3.3,s*1.47],[x,4.12,s*.8],.09,[.24,.26,.23]);}for(let k=0;k<4;k++)m.beam([x0,1.5+k*.5,s*(hw+.02+k*.03)],[x1,1.5+k*.5,s*(hw+.02+k*.03)],.05,[.30,.31,.28]);
+  for(let x=-3.4;x<7;x+=1.7)m.box(x,3.42,s*1.40,.75,.05,.09,[14,1.5,.7]);m.box((x0+x1)/2+1.2,1.62,s*1.18,8.6,.05,.42,[.42,.10,.05]);m.beam([x0,1.10,s*1.12],[x1,1.10,s*1.12],.05,[.5,.42,.08]);}
+ m.quad([x0,4.15,-.8],[x1,4.15,-.8],[x1,4.15,.8],[x0,4.15,.8],I);m.quad([x1,1,-1.6],[x1,1,1.6],[x1,4.2,1.6],[x1,4.2,-1.6],I);for(let x=x0+.1;x<x1;x+=.62)m.beam([x,4.12,-.8],[x,4.12,.8],.09,[.24,.26,.23]);for(let x=-3;x<7;x+=2.4)m.box(x,4.07,0,.5,.05,.16,[10,8.4,6]);
+ for(let i=0;i<14;i++)for(const z of[-.8,0,.8])m.box(x0+.5+i*.85,1.065,z,.09,.02,.09,[.4,.4,.38]);
+ // wing: high, tapered, slight anhedral
+ const af=[];for(let i=0;i<=10;i++){const t=i/10;af.push([1-t*t,.075*Math.sqrt(t)*4*(1-t*t*.82)*(1-t)+.01]);}const prof=[...af.map(([x,y])=>[x,y]),...af.slice(0,-1).reverse().map(([x,y])=>[x,-y*.55])];
+ const wing=(o,span,c0,c1,xle,sw,y,dih,col,th=1)=>{const P=[];for(let k=-18;k<=18;k++){const t=k/18,a=Math.abs(t),e=a>.955?Math.sqrt(Math.max(0,1-((a-.955)/.045)**2))*.9+.1:1,c=(c0+(c1-c0)*Math.max(0,(a-.33)/.67))*(.75+.25*e);P.push([...prof,prof[0]].map(([x,q])=>o=='h'?[xle-sw*a-(1-x)*c,y+dih*a+q*c*th*e,t*span/2]:[xle-sw*(t*.5+.5)-(1-x)*(c0+(c1-c0)*(t*.5+.5)),y+(t*.5+.5)*span,q*c0*th]));}m.grid(P,col,{uv:p=>[100+p[0]+20,120+(o=='h'?p[2]:p[1])]});};
+ const cam=([x,y,z])=>Math.sin(z*.8+x)+Math.sin(x*1.7-z*.35)>.6?B:A;
+ wing('h',28.6,3.5,1.75,3.1,.55,4.52,-.12,cam,1.15);wing('h',11.4,2.1,1.15,-9.6,.55,4.75,.05,cam,.8);wing('v',4.85,3.6,1.7,-7.9,2.6,4.46,0,([x,y])=>y>8.6?B:A,.72);
+ m.hull([[-5.6,4.35,4.5,.05],[-7.4,4.3,5.0,.16],[-9.4,4.3,5.6,.2]],12,A);
+ // nacelles, exhausts, spinners
+ return m;}
+export function planeFix(m){return m;}
+export function nacShift(){}
+export function gear(){const m=new MB();const k=[.02,.02,.02],h=[.35,.36,.36],A=[.205,.225,.205];for(const s of[-1,1]){m.hull([[2.2,.75,1.5,.10],[1.6,.62,1.75,.36,2.6],[-.2,.55,1.85,.42,2.8],[-2.2,.62,1.75,.36,2.6],[-3.0,.8,1.5,.1]],16,A);}return m;}
+export function wheels(){const m=new MB();const k=[.022,.022,.022],h=[.40,.41,.40];for(const s of[-1,1])for(const x of[.75,-.85]){m.cyl(x,.52,s*1.92,.52,.36,k,'z',26);m.cyl(x,.52,s*1.94,.25,.38,h,'z',14);}for(const s of[-1,1]){m.cyl(8.3,.38,s*.24,.38,.2,k,'z',22);m.cyl(8.3,.38,s*.25,.17,.21,h,'z',12);}m.beam([8.3,.4,0],[8.15,1.2,0],.16,h);return m.geo();}
+export function transport(){const m=plane();const D=[.02,.022,.025];const G=gear();const mv=(q,dz)=>{for(let i=0;i<q.p.length;i+=3)q.p[i+2]+=dz(q.p[i],q.p[i+1],q.p[i+2]);return q;};
+ const add=q=>{for(const k of['p','n','c','u'])for(const v of q[k])m[k].push(v);};
+ for(const s of[-1,1]){const g=new MB();g.hull([[2.3,.8,1.45,.06],[1.7,.62,1.78,.36,2.6],[-.2,.55,1.86,.44,2.8],[-2.2,.62,1.78,.36,2.6],[-3.1,.85,1.45,.08]],16,[.205,.225,.205]);mv(g,()=>s*1.72);add(g);
+  const n=new MB(),A=[.205,.225,.205],B=[.135,.15,.135];n.hull([[4.95,3.72,4.62,.42,2.2],[4.7,3.52,4.76,.56,2.3],[3.8,3.42,4.86,.64,2.4],[2.2,3.40,4.9,.66,2.4],[.6,3.62,4.86,.55,2.3],[-.6,3.95,4.75,.34,2]],22,([x])=>x>4.6?D:(Math.sin(x*2+s)>.5?B:A),{uv:p=>[120+p[0],100+p[1]]});n.cyl(4.97,4.17,0,.30,.10,D,'x',18);n.box(4.9,3.66,0,.12,.16,.62,D);for(const e of[-1,1])n.limb([1.1,4.3,e*.5],[.35,4.35,e*.72],.15,.14,[.06,.055,.05]);mv(n,()=>s*4.7);add(n);}
+ return m.geo();}
+export function strip(){return null;}
+export function prop(){const m=new MB();m.hull([[.62,-.02,.02,.02],[.5,-.13,.13,.13],[.25,-.24,.24,.24],[0,-.28,.28,.28]],16,[.12,.13,.13]);for(let i=0;i<6;i++){const a=i*Math.PI/3,c=Math.cos(a),s=Math.sin(a);const P=[.25,.6,1.1,1.6,1.95,2.08].map((r,k)=>{const w=[.10,.16,.22,.22,.17,.05][k],tw=.9-.32*k*.5;return[-1,-.3,.4,1].map(e=>{const y=e*w*Math.cos(tw),x=.22+e*w*Math.sin(tw)*.7;return[x,c*r-s*y,s*r+c*y]})});m.grid(P,(q,i)=>i>=4?[.7,.55,.08]:[.025,.026,.028]);}return m.geo();}
+export function ramp(){const m=new MB();const L=RAMP.L,g=[.15,.155,.15];m.box(-L/2,-.05,0,L,.12,2.62,g);for(let i=1;i<11;i++)m.box(-i*.4,.02,0,.05,.03,2.5,[.26,.27,.26]);for(const s of[-1,1]){m.box(-L/2,.03,s*1.26,L,.06,.07,[.62,.5,.06]);m.box(-L-.12,-.04,s*.8,.5,.05,.55,[.2,.2,.2]);}return m.geo();}
+// ---- 1957-style convertible. chrome colour (.92,.92,.95) is what the shader treats as mirror
+const CH=[.92,.92,.95],TQ=[.045,.46,.47],WH=[.82,.80,.74],K=[.02,.02,.022];
+export function chevy(){const m=new MB();
+ m.hull([[2.52,.52,.80,.74,4],[2.42,.42,.92,.90,5],[2.0,.36,.98,.965,5],[1.45,.34,1.0,.975,5],[.85,.32,1.01,.985,5],[.3,.31,1.0,.99,5],[-.4,.31,.985,.99,5],[-1.0,.32,.975,.985,5],[-1.6,.34,.965,.975,5],[-2.2,.40,.95,.95,5],[-2.55,.48,.90,.90,5],[-2.68,.55,.84,.82,4]],40,([x,y,z])=>x<-1.1-(.86-y)*1.2&&x>-2.62&&y<.86&&y>.60+(x+1.1)*-.03&&Math.abs(z)>.8?WH:TQ,{step:.06,skip:([x,y,z])=>(x<.62&&x>-1.28&&y>.94&&Math.abs(z)<.86)||(y<.62&&Math.abs(z)>.9&&(Math.hypot(x-1.5,y-.36)<.40||Math.hypot(x+1.45,y-.36)<.40))});
+ m.hull([[2.4,.86,.98,.60,3],[1.9,.86,1.075,.68,3],[1.2,.86,1.10,.72,3],[.72,.86,1.08,.74,3]],24,TQ);
+ for(const s of[-1,1]){m.limb([2.05,1.07,s*.28],[1.55,1.105,s*.30],.028,.04,CH);
+  // tail fins
+  m.grid([[-.75,.97,.0],[-1.3,.99,.03],[-1.9,1.06,.055],[-2.4,1.15,.06],[-2.74,1.22,.045]].map(([x,h,w])=>[[x,.90,s*(.955-w*2.2)],[x,h-.02,s*(.95-w)],[x,h,s*.95],[x,h-.02,s*(.95+w*.4)],[x,.86,s*.975]]),TQ);
+  m.quad([-2.74,1.22,s*.95],[-2.70,.62,s*.93],[-2.70,.62,s*.84],[-2.74,1.18,s*.88],CH);m.cyl(-2.73,.86,s*.875,.075,.06,[5,.15,.10],'x',12);
+  // side spear and trim
+  m.beam([2.3,.80,s*.962],[-1.0,.735,s*.997],.034,CH,.03);m.beam([-1.0,.735,s*.997],[-2.66,.87,s*.94],.032,CH,.03);m.beam([-1.0,.735,s*.997],[-1.35,.60,s*.99],.03,CH);m.beam([-1.35,.60,s*.985],[-2.6,.66,s*.92],.03,CH);m.beam([.62,1.01,s*.90],[-1.3,.985,s*.90],.035,CH);m.beam([.62,.94,s*.99],[.62,.4,s*.995],.012,K);m.beam([-.62,.94,s*.995],[-.62,.4,s*.997],.012,K);m.box(-.45,.80,s*1.0,.18,.025,.03,CH);
+  // lamps
+  m.cyl(2.47,.80,s*.70,.135,.16,CH,'x',18);m.cyl(2.52,.80,s*.70,.105,.10,[4.2,3.9,3.1],'x',18);m.cyl(2.45,.93,s*.70,.16,.10,TQ,'x',14);m.limb([2.55,.50,s*.42],[2.68,.52,s*.42],.085,.07,CH);
+  m.beam([.60,1.0,s*.84],[.30,1.43,s*.74],.05,CH);m.beam([.55,1.05,s*.95],[.50,1.18,s*1.03],.02,CH);m.box(.48,1.21,s*1.05,.05,.09,.14,CH);}
+ m.beam([.30,1.43,-.74],[.30,1.43,.74],.045,CH);m.beam([.62,1.02,-.84],[.62,1.02,.84],.04,CH);
+ // grille, bumpers
+ m.box(2.50,.665,0,.10,.20,1.16,[.03,.03,.03]);for(let i=-9;i<=9;i++)m.box(2.555,.665,i*.06,.02,.17,.018,CH);m.box(2.57,.665,0,.05,.035,1.2,CH);m.hull([[2.66,.42,.50,.70,3],[2.58,.38,.53,.94,3],[2.42,.40,.51,.98,3]],18,CH);m.hull([[-2.86,.42,.52,.70,3],[-2.78,.38,.56,.97,3],[-2.6,.40,.54,1.01,3]],18,CH);
+ // cabin
+ const R=[.40,.03,.03];m.box(-.35,.50,0,1.9,.06,1.6,[.10,.02,.02]);m.box(.58,.86,0,.16,.22,1.6,R);for(const s of[-1,1]){m.box(-.35,.76,s*.88,1.85,.46,.07,R);}
+ for(const[x,h]of[[-.42,1.12],[-1.18,1.05]]){m.hull([[x+.42,.52,.74,.76,5],[x+.2,.5,.80,.78,5],[x-.05,.5,.80,.78,5]],18,WH);m.hull([[x+.04,.62,h-.04,.74,5],[x-.06,.6,h,.76,5],[x-.18,.6,h-.03,.74,5]],18,R);for(let i=-6;i<=6;i++)m.box(x+.045,.87,i*.11,.015,.34,.016,WH);}
+ for(let i=0;i<16;i++){const a=i/16*6.283,b=(i+1)/16*6.283,f=t=>[.32+Math.sin(t)*.09,1.0+Math.sin(t)*.17,-.38+Math.cos(t)*.19];m.beam(f(a),f(b),.022,[.8,.78,.7]);}m.beam([.33,1.0,-.38],[.52,.93,-.38],.03,CH);
+ m.hull([[-1.32,.93,1.03,.80,4],[-1.5,.93,1.10,.82,4],[-1.72,.93,1.03,.78,4]],16,[.62,.60,.54]);
+ return m.geo();}
+export function cwheel(suv){const m=new MB();const r=suv?.42:.355;m.cyl(0,0,0,r,.22,K,'z',28);if(suv){m.cyl(0,0,.01,r*.60,.23,[.10,.10,.11],'z',18);for(let i=0;i<5;i++){const a=i*1.2566;m.box(Math.cos(a)*.13,Math.sin(a)*.13,.12,.07,.07,.02,[.35,.35,.36]);}}else{m.cyl(0,0,0,r*.83,.232,[.80,.79,.74],'z',28);m.cyl(0,0,0,r*.62,.236,K,'z',22);m.cyl(0,0,0,r*.55,.25,CH,'z',22,r*.45);for(let i=0;i<6;i++){const a=i*1.047;m.box(Math.cos(a)*.11,Math.sin(a)*.11,.128,.03,.03,.02,[.5,.04,.04]);}}return m.geo();}
+export function suv(){const m=new MB();const P=[.028,.030,.034],g=[.012,.014,.018];
+ m.hull([[2.42,.55,.92,.82,5],[2.3,.45,1.08,.95,6],[1.6,.42,1.18,.99,6],[.9,.42,1.22,1.0,6],[-1.6,.42,1.22,1.0,6],[-2.3,.48,1.20,.97,6],[-2.42,.6,1.1,.9,5]],36,P,{step:.07,skip:([x,y,z])=>y<.72&&Math.abs(z)>.9&&(Math.hypot(x-1.5,y-.42)<.47||Math.hypot(x+1.45,y-.42)<.47)});
+ m.hull([[1.05,1.16,1.22,.86,5],[.55,1.16,1.62,.80,5],[.2,1.16,1.80,.77,5],[-1.4,1.16,1.83,.77,5],[-2.1,1.16,1.74,.76,5],[-2.32,1.16,1.3,.80,5]],32,([x,y])=>y>1.74?P:g);
+ for(const s of[-1,1]){for(const x of[.42,-.5,-1.35])m.beam([x+.05,1.2,s*.885],[x-.05,1.78,s*.79],.07,P);m.box(2.36,.90,s*.70,.12,.15,.36,[3.6,3.5,3.2]);m.box(-2.38,1.0,s*.80,.1,.34,.14,[1.8,.05,.04]);m.box(.85,1.28,s*1.06,.12,.16,.2,P);m.beam([.9,.42,s*1.0],[-.95,.42,s*1.0],.09,[.05,.05,.05]);m.beam([.1,1.86,s*.66],[-2,1.88,s*.66],.04,[.08,.08,.08]);}
+ m.box(2.42,.82,0,.08,.26,1.0,[.01,.01,.01]);m.box(2.52,.56,0,.16,.24,1.9,[.05,.05,.05]);for(const s of[-1,1])m.beam([2.62,.5,s*.36],[2.62,1.06,s*.36],.07,[.05,.05,.05]);m.beam([2.62,1.05,-.5],[2.62,1.05,.5],.07,[.05,.05,.05]);return m.geo();}
+// ---- figures: posed every frame. pose: aim, crouch, run, drive, lean
+export function figure(m,f){const{x,y,z,ry=0,pose='aim',ph=0,c={},rec=0}=f;const SK=c.sk||[.36,.22,.15],T=c.t||[.10,.11,.10],P=c.p||[.07,.075,.09],H=c.h||[.03,.025,.02],B=[.03,.025,.02],V=c.v;const C=Math.cos(ry),S=Math.sin(ry),pit=f.pitch||0;const W=(a,b,d)=>[x+a*C+d*S,y+b,z-a*S+d*C];const L=(a,b,r,q,k)=>m.limb(W(...a),W(...b),r,q,k);
+ const cr=pose=='crouch'?.42:0,rn=pose=='run',dr=pose=='drive',hy=(dr?.62:.93)-cr,ln=rn?.22:pose=='aim'?.08:pose=='crouch'?.14:-.06;const sh=[ln,hy+.50,0];
+ if(rn){const a=Math.sin(ph),b=-a;for(const[s,q]of[[-1,a],[1,b]]){const kx=q*.32+.10,ky=hy-.40+Math.abs(q)*.05;const fx=kx-.12-(q<0?.34:-.02),fy=q<0?.42+.1*-q:.10;L([0,hy,s*.10],[kx,ky,s*.11],.092,.07,P);L([kx,ky,s*.11],[fx,fy,s*.11],.068,.05,P);L([fx,fy-.02,s*.11],[fx+.17,fy-.05,s*.11],.05,.04,B);}}
+ else if(dr){for(const s of[-1,1]){L([0,hy,s*.10],[.45,hy+.08,s*.11],.085,.065,P);L([.45,hy+.08,s*.11],[.72,hy-.2,s*.11],.06,.05,P);}}
+ else for(const s of[-1,1]){const fx=s*-.24+(cr?.12*s:0),kx=fx*.5+(cr?.26:.07),ky=hy*.5+.05+(cr&&s<0?.1:0);L([0,hy,s*.10],[kx,ky,s*.15],.095,.072,P);L([kx,ky,s*.15],[fx,.09,s*.18],.07,.05,P);L([fx-.03,.06,s*.18],[fx+.19,.05,s*.2],.055,.045,B);}
+ L([0,hy-.02,-.045],[0,hy-.02,.045],.125,.125,P);L([ln*.1,hy+.10,0],[ln*.5,hy+.26,0],.132,.15,T);L([ln*.5,hy+.24,-.03],[ln,hy+.46,0],.16,.165,T);L([ln,hy+.49,-.15],[ln,hy+.49,.15],.075,.075,T);if(V){L([ln*.6,hy+.2,0],[ln,hy+.42,0],.18,.185,V);for(const e of[-.09,0,.09])m.box(...W(ln*.6+.19,hy+.2,e),.06,.13,.075,V.map(q=>q*.7),ry);}
+ const hd=[ln+.05,hy+.72,0];L([ln,hy+.52,0],[ln+.03,hy+.62,0],.055,.05,SK);L([hd[0],hd[1]-.03,0],[hd[0]-.015,hd[1]+.045,0],.088,.098,SK);L([hd[0]-.03,hd[1]+.03,0],[hd[0]-.02,hd[1]+.065,0],.097,.103,H);
+ if(c.scarf){L([hd[0]-.01,hd[1]+.02,0],[hd[0]-.03,hd[1]+.06,0],.108,.112,c.scarf);let p=[hd[0]-.10,hd[1]-.02,0];for(let i=1;i<7;i++){const q=[p[0]-.10,p[1]+.02*Math.sin(ph*3+i),.05*Math.sin(ph*4+i*1.3)*i*.4];L(p,q,.045-.005*i,.040-.005*i,c.scarf);p=q;}}
+ if(c.helm)L([hd[0]-.02,hd[1]+.03,0],[hd[0]-.02,hd[1]+.07,0],.115,.118,c.helm);
+ if(dr){for(const s of[-1,1]){L([ln,hy+.48,s*.17],[.22,hy+.28,s*.22],.05,.042,c.arm||SK);L([.22,hy+.28,s*.22],[.50,hy+.40,s*.13],.04,.032,SK);}return;}
+ if(rn&&!f.gun){for(const s of[-1,1]){const q=Math.sin(ph)*s;L([ln,hy+.48,s*.19],[ln-.05+q*.2,hy+.22,s*.24],.052,.042,T);L([ln-.05+q*.2,hy+.22,s*.24],[ln+.16+q*.24,hy+.30,s*.18],.04,.035,SK);}return;}
+ // rifle
+ const gy=hy+.52+(rn?-.2:0),r=-rec*.05,g=(a,b,d=.06)=>[ln+.12+r+a*Math.cos(pit)-b*Math.sin(pit),gy+a*Math.sin(pit)+b*Math.cos(pit),d];const gun=[.025,.025,.028];const bm=(a,b,t,k,t2)=>m.beam(W(...g(...a)),W(...g(...b)),t,k,t2);bm([-.12,-.02],[.10,0],.045,[.12,.06,.03],.09);bm([.08,0],[.42,0],.05,gun,.075);bm([.40,.005],[.60,.005],.045,[.13,.07,.035],.055);bm([.58,.01],[.84,.01],.022,gun);bm([.26,-.03],[.31,-.20],.03,gun,.06);bm([.12,-.03],[.09,-.13],.03,gun,.04);bm([.18,.05],[.30,.05],.025,gun);
+ L([ln,hy+.48,.19],[ln+.02,hy+.27,.26],.055,.046,T);L([ln+.02,hy+.27,.26],g(.11,-.06,.09),.044,.036,SK);L([ln,hy+.48,-.17],[ln+.24,hy+.33,-.14],.055,.046,T);L([ln+.24,hy+.33,-.14],g(.48,-.03,.03),.044,.036,SK);}
+export function muzzle(f){const cr=f.pose=='crouch'?.42:0,hy=.93-cr,ln=f.pose=='aim'?.08:.14,p=f.pitch||0,a=ln+.12+.90*Math.cos(p),b=hy+.52+.90*Math.sin(p),d=.06,C=Math.cos(f.ry||0),S=Math.sin(f.ry||0);return[f.x+a*C+d*S,f.y+b,f.z-a*S+d*C];}
+// ---- set pieces
+export function capDome(x,y,z){const m=new MB();const S=[.72,.68,.58],G=[.70,.52,.20];lathe(m,x,y,z,[[21,0],[21,5],[19.5,5.4]],S,40);lathe(m,x,y,z,[[14,5],[14,22],[16.4,22.2],[16.4,23.8],[13.6,24.2],[13.4,28],[14.2,28.4]],S,48);for(let i=0;i<16;i++){const a=i/16*6.283;m.cyl(x+Math.cos(a)*16,y+13.6,z+Math.sin(a)*16,.72,17,S,'y',10);m.box(x+Math.cos(a+.196)*14,y+14,z+Math.sin(a+.196)*14,.5,9,2.2,[.08,.08,.08],-(a+.196));}
+ const D=[];for(let k=0;k<=14;k++){const t=k/14*1.44;D.push([13.6*Math.cos(t),28.4+19.5*Math.sin(t)]);}lathe(m,x,y,z,D,G,48);for(let i=0;i<16;i++){const a=i/16*6.283;for(let k=0;k<14;k++){const p=q=>[x+Math.cos(a)*(D[q][0]+.15),y+D[q][1],z+Math.sin(a)*(D[q][0]+.15)];m.beam(p(k),p(k+1),.5,[.80,.62,.28]);}}lathe(m,x,y,z,[[2.6,47.2],[2.6,53],[3.1,53.2],[2.4,55],[.5,57.5],[.12,61.5]],S,18);return m.geo();}
+export function faro(x,y,z){const m=new MB();const W=[.80,.76,.66];lathe(m,x,y,z,[[4.6,-3],[4.4,0],[3.2,1],[3.0,1.2],[2.35,18],[2.9,18.4],[2.9,19.2],[1.9,19.3]],W,28);lathe(m,x,y,z,[[1.75,19.2],[1.75,22.2]],[.10,.13,.15],16);lathe(m,x,y,z,[[2.0,22.2],[1.7,23.2],[.3,24.4],[.08,26]],[.16,.17,.17],18);lathe(m,x,y,z,[[.6,20.2],[.6,21.4]],[9,7.6,4.6],10);for(let i=0;i<16;i++){const a=i/16*6.283;m.beam([x+Math.cos(a)*2.8,y+19.2,z+Math.sin(a)*2.8],[x+Math.cos(a)*2.8,y+20.2,z+Math.sin(a)*2.8],.07,[.15,.15,.15]);}for(const h of[5,10,15])m.box(x-2.9+h*.035,y+h,z,.5,1.2,.7,[.05,.05,.05]);return m.geo();}
+// arcade in a local frame: u along the street, v inland, y up
+export function arcade(F,L){const m=new MB();const P=(u,y,v)=>F(u,y,v);const q=(a,b,c,d,k)=>m.quad(P(...a),P(...b),P(...c),P(...d),k);const bay=4,H=5.4,D=4.6,n=Math.round(L/bay);const bx=(u,y,v,w,h,d,k)=>{const o=[[-1,-1],[1,-1],[1,1],[-1,1]];for(let i=0;i<4;i++){const a=o[i],b=o[(i+1)%4];q([u+a[0]*w/2,y-h/2,v+a[1]*d/2],[u+b[0]*w/2,y-h/2,v+b[1]*d/2],[u+b[0]*w/2,y+h/2,v+b[1]*d/2],[u+a[0]*w/2,y+h/2,v+a[1]*d/2],k);}for(const s of[-1,1])q([u-w/2,y+s*h/2,v-d/2],[u+w/2,y+s*h/2,v-d/2],[u+w/2,y+s*h/2,v+d/2],[u-w/2,y+s*h/2,v+d/2],k);};
+ const cols=[[.62,.42,.20],[.20,.46,.44],[.62,.33,.30],[.66,.62,.50],[.30,.42,.56]];const h=(a)=>{const s=Math.sin(a*127.1+3.1)*43758.5;return s-Math.floor(s);};
+ for(let i=0;i<n;i++)for(let j=0;j<6;j++)for(let e=0;e<5;e++){const u=-L/2+i*bay+e*.8,v=j*.8-.3;q([u,.17,v],[u+.8,.17,v],[u+.8,.17,v+.8],[u,.17,v+.8],(e+j+i*5)%2?[.50,.47,.40]:[.13,.11,.10]);}bx(0,.02,-.45,L,.30,.4,[.36,.34,.31]);
+ for(let i=0;i<=n;i++){const u=-L/2+i*bay,b=cols[(i/3|0)%5],w=[b[0]*.55+.35,b[1]*.55+.34,b[2]*.55+.30];bx(u,.45,0,.92,.6,.92,[.46,.43,.38]);const c=P(u,0,0);const pr=[[.40,.75],[.33,.85],[.33,.9],[.345,2],[.29,4.0],[.33,4.05],[.36,4.15],[.44,4.3]];m.grid(pr.map(([r,y])=>Array.from({length:21},(_,j)=>{const t=j/20*6.2832;const f=1-.05*(j%2);return[c[0]+Math.cos(t)*r*f,c[1]+y,c[2]+Math.sin(t)*r*f]})),([a,y])=>{const g=h(Math.floor(a*3)+Math.floor(y*4)*7);return g>.80?w.map((q,n)=>q*.6+[.16,.15,.13][n]):w;},{closed:1});bx(u,4.42,0,1.0,.24,.95,w);bx(u,4.85,D-.1,.3,1.0,.3,[.5,.46,.4]);}
+ for(let i=0;i<n;i++){const b=cols[(i/3|0)%5],u0=-L/2+i*bay,k=t=>h(i*13+t*5.3)>.75?b.map(q=>q*.62+.08):b;for(const v of[-.42,.42])for(let e=0;e<12;e++){const a=-Math.PI/2+e/12*Math.PI,c=-Math.PI/2+(e+1)/12*Math.PI,R=1.52;const p=t=>[u0+2+Math.sin(t)*R,3.62+Math.cos(t)*R*.0+Math.max(0,Math.cos(t))*1.5+.9*0];const A=p(a),B=p(c);const ya=4.5+Math.cos(a)*.0,sag=t=>4.54+Math.cos(t)*.85;q([A[0],sag(a),v],[B[0],sag(c),v],[B[0],H+.5,v],[A[0],H+.5,v],k(e));if(v<0)q([A[0],sag(a),-.42],[B[0],sag(c),-.42],[B[0],sag(c),.42],[A[0],sag(a),.42],b.map(q=>q*.8));}for(const v of[-.42,.42])for(const s of[0,1])q([u0+s*(bay-.48),4.54,v],[u0+s*(bay-.48)+.48,4.54,v],[u0+s*(bay-.48)+.48,H+.5,v],[u0+s*(bay-.48),H+.5,v],b);
+  // ceiling beams, back wall with doors
+  q([u0,H,.4],[u0+bay,H,.4],[u0+bay,H,D],[u0,H,D],[.40,.37,.32]);for(let e=0;e<4;e++)bx(u0+e+.5,H-.12,2.5,.16,.24,4.3,[.20,.12,.07]);
+  for(let e=0;e<8;e++)for(let y=0;y<9;y++){const g=h(i*8+e+y*31.7);const c=y<2?[.40,.36,.31]:g>.86?b.map((q,n)=>q*.55+[.24,.22,.18][n]):b.map(q=>q*(.88+.14*g));if(e>=2&&e<6&&y<6)continue;q([u0+e*.5,.17+y*.6,D],[u0+e*.5+.5,.17+y*.6,D],[u0+e*.5+.5,.77+y*.6,D],[u0+e*.5,.77+y*.6,D],c);}const dc=[[.07,.20,.19],[.22,.10,.05],[.10,.17,.28]][i%3];for(const s of[0,1]){bx(u0+1.5+s,1.95,D+.12,.96,3.6,.08,dc);for(let y=0;y<11;y++)bx(u0+1.5+s,1.0+y*.25,D+.06,.72,.05,.06,dc.map(q=>q*1.5));}bx(u0+2,3.85,D-.02,2.3,.18,.14,[.6,.56,.48]);
+  // two storeys above, balconies
+  for(const fl of[0,1]){const y0=H+.5+fl*4.2;for(let e=0;e<8;e++)for(let y=0;y<7;y++){if(e>=3&&e<5&&y<5)continue;const g=h(i*17+e*3.1+y*11+fl*50);q([u0+e*.5,y0+y*.6,0],[u0+e*.5+.5,y0+y*.6,0],[u0+e*.5+.5,y0+y*.6+.6,0],[u0+e*.5,y0+y*.6+.6,0],g>.82?[.46,.41,.35]:b.map(q=>q*(.88+.18*g)));}q([u0+1.5,y0,.1],[u0+2.5,y0,.1],[u0+2.5,y0+3,.1],[u0+1.5,y0+3,.1],[.06,.09,.09]);bx(u0+2,y0+.02,-.5,3.0,.14,1.1,[.52,.49,.43]);for(let e=0;e<=14;e++)bx(u0+.55+e*.207,y0+.55,-1.0,.03,.95,.03,[.04,.04,.04]);bx(u0+2,y0+1.03,-1.0,3.0,.05,.06,[.04,.04,.04]);}bx(u0+2,H+9.1,-.15,bay,.5,.7,[.6,.56,.48]);}
+ return m.geo();}
+export function seawall(L){const m=new MB();const c=[.40,.375,.33];for(let i=0;i<L.length-1;i++){const[a,b]=[L[i],L[i+1]];const n=p=>[-p.tz,p.tx];const P=(p,o,y)=>{const q=n(p);return[p.x-q[0]*o,p.y+y,p.z-q[1]*o];};// o>0 = seaward
+  const k=.85+.3*Math.abs(Math.sin(i*3.7)),K2=c.map(q=>q*k);m.quad(P(a,9.9,.16),P(b,9.9,.16),P(b,15,.16),P(a,15,.16),[.36*k,.345*k,.31*k]);m.quad(P(a,9.9,-.1),P(b,9.9,-.1),P(b,9.9,.16),P(a,9.9,.16),c);m.quad(P(a,15,.16),P(b,15,.16),P(b,15,1.05),P(a,15,1.05),K2);m.quad(P(a,15,1.05),P(b,15,1.05),P(b,15.75,1.05),P(a,15.75,1.05),K2);m.quad(P(a,15.75,1.05),P(b,15.75,1.05),P(b,16.6,-4.5),P(a,16.6,-4.5),K2.map(q=>q*.75));
+  m.quad(P(a,-9.9,.16),P(b,-9.9,.16),P(b,-14,.16),P(a,-14,.16),[.36*k,.345*k,.31*k]);m.quad(P(a,-9.9,-.1),P(b,-9.9,-.1),P(b,-9.9,.16),P(a,-9.9,.16),c);
+  if(i%6==0){const s=-11.2;m.beam(P(a,s,.1),P(a,s,8.6),.17,[.17,.19,.18]);m.beam(P(a,s,8.5),P(a,s+2,8.9),.1,[.17,.19,.18]);m.box(...P(a,s+2.2,8.88),.6,.12,.35,[1.2,1.0,.7]);}}return m.geo();}
+// ---- billboard effects
+export const FXV=`precision highp float; in vec3 iP; in vec4 iS; in vec4 iC; in vec4 iV; out vec2 q; out vec4 vS,vC; out vec3 vW; uniform float uClipY;
+void main(){vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),Up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);q=position.xy;vec3 w;
+ if(iV.w>.5){vec3 d=normalize(iV.xyz);vec3 vd=normalize(cameraPosition-iP);vec3 s=normalize(cross(d,vd));w=iP+iV.xyz*(q.x*.5)+s*q.y*iS.x;}
+ else{float c=cos(iS.y),s=sin(iS.y);vec2 r=vec2(c*q.x-s*q.y,s*q.x+c*q.y);w=iP+(R*r.x+Up*r.y)*iS.x;}
+ vS=iS;vC=iC;vW=w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
+export const FXF=`in vec2 q; in vec4 vS,vC; in vec3 vW; out vec4 o; uniform float uCode;
+void main(){float r=length(q);float k=vS.z,a=vS.w,sd=vC.w;vec3 c;float A;
+ if(k<.5){float n=fbm(q*2.3+sd*17.)+.5*fbm(q*5.1-sd*9.);A=smoothstep(1.,.25,r+ (n-.72)*1.15)*a;vec2 g=vec2(fbm(q*2.3+sd*17.+vec2(.25,0.))-fbm(q*2.3+sd*17.),fbm(q*2.3+sd*17.+vec2(0.,.25))-fbm(q*2.3+sd*17.));vec3 L=normalize((viewMatrix*vec4(uSun,0.)).xyz);vec3 N=normalize(vec3(q*.9-g*4.5,.75));c=vC.rgb*(amb(vec3(0.,.4,0.))*.55+SUNC*.30*max(dot(N,L)*.75+.25,0.));}
+ else if(k<1.5){float n=fbm(q*2.6+sd*13.)+.5*fbm(q*6.-sd*5.);float d=smoothstep(1.,.05,r+(n-.72)*1.3);A=smoothstep(.02,.5,d)*a;c=mix(vec3(2.2,.32,.03),vec3(7.,3.9,1.1),smoothstep(.25,.95,d*n*1.4))*vC.rgb;}
+ else if(k<2.5){float an=atan(q.y,q.x);float st=pow(abs(cos(an*2.5+sd*6.)),5.)*.75+.25;float d=smoothstep(st,0.,r);A=d*a;c=vec3(14.,8.6,3.2)*vC.rgb*(.4+d);}
+ else {float d=exp(-q.y*q.y*5.)*smoothstep(1.,.2,abs(q.x));A=d*a;c=vC.rgb*9.;}
+ if(vW.y<uClipY||!(A>=.004))discard; A=min(A,1.); c=k<.5?fog(c,vW):c; o=vec4(c,A);}`;
+export{MB,v3};

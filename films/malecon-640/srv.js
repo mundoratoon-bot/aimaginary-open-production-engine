@@ -1,0 +1,2 @@
+const http=require('http'),fs=require('fs'),p=require('path');const T={'.js':'text/javascript','.html':'text/html','.json':'application/json','.png':'image/png'};
+http.createServer((q,r)=>{const f=p.join(__dirname,'film',decodeURIComponent(q.url.split('?')[0]));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);r.end();return}r.writeHead(200,{'content-type':T[p.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(8124,'127.0.0.1');
