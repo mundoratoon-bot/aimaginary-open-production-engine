@@ -55,6 +55,8 @@ const prado=[[-73,-109,430],[-56,-88,300],[-36,-63,172],[-20,-45,91],[-2,-28,-25
 const LA=[[-68,16.7,248],[-63,16.5,205],[-55,16,150],[-46,15,80],[-32,14.4,-25],[-20,14.6,-115],[-9,14,-186],[6,11.6,-304],[21,10,-406],[35,7.3,-488],[44,5.4,-544]],LB=[[-90,17,250],[-84,16,169],[-74,13,89],[-59,14,-29],[-49,14.3,-103],[-36,12.2,-190],[-21,10,-307],[-3,9,-426],[10,7,-507]];
 const fixY=L=>{const o=smoothPath(L,5,6);const h=o.map(p=>hAt(p.x,p.z)+.47);o.forEach((p,i)=>p.y=(h[Math.max(0,i-1)]+2*h[i]+h[Math.min(h.length-1,i+1)])/4);return o;};window.pra=track(fixY(LA),5);window.prb=track(fixY(LB),5);
 for(let s=10;s<690;s+=9){const a=pra(s),b=prb(s+2);for(const f of[.36,.64]){const x=a.x*(1-f)+b.x*f+rnd()*1.2,z=a.z*(1-f)+b.z*f;if(z>-470)TREES.push([x,z,2.5+rnd()*.8,rnd()]);}}
+// planeLane: no tree may stand where the aircraft rolls
+for(let i=TREES.length-1;i>=0;i--){const t=TREES[i];if(t[0]<-1300||t[0]>-100||t[1]<-650||t[1]>0)continue;if(MP.some(p=>{const dx=t[0]-p.x-p.tz*3.6,dz=t[1]-p.z+p.tx*3.6;return dx*dx+dz*dz<81;}))TREES.splice(i,1);}
 {const sw=X.seawall(MP);add(sw,solid({uSpec:.04}));}
 const inst=(g,m,n)=>{const o=new THREE.InstancedMesh(g,m,n);o.frustumCulled=false;o.count=0;scene.add(o);o.setColorAt(0,new THREE.Color(1,1,1));return o;};
 const iT=inst(M.tree(),solid({uFoliage:1,uSpec:0}),9000),iTl=inst((()=>{const g=new THREE.IcosahedronGeometry(1.35,1).scale(1,.8,1).translate(0,1,0);const n=g.attributes.position.count;g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(n*3).map((_,i)=>[.085,.145,.035][i%3]),3));return g;})(),solid({uFoliage:1,uSpec:0}),90000),iP=inst(M.palm(),solid({uFoliage:1,uSpec:.1}),3000),iC=inst(M.car(),solid({uSpec:.6}),6000);
