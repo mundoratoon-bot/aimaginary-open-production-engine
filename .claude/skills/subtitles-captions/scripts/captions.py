@@ -1,9 +1,5 @@
 # From hodgemann/mondo-music-video (Apache-2.0, see ../licenses). Modified: only the self-contained SRT/ASS helpers are kept.
-"""Lyric captions: the timed lyric lines as a subtitle file, optionally burned into the finished video.
-
-Burned variants are assembled directly from original clips in the final FFmpeg pass.
-Sidecars re-encode nothing; a separately assembled uncaptioned video is kept.
-"""
+"""Timed caption lines as an SRT file or a styled ASS script."""
 from __future__ import annotations
 
 import functools
@@ -12,8 +8,6 @@ import subprocess
 
 MODES = ('off', 'sidecar', 'burned')
 MIN_SECONDS = 0.4               # shorter cues are unreadable
-SRT_NAME, UNCAPTIONED_NAME = 'lyrics.srt', 'music-video-uncaptioned.mp4'
-NO_LINES = 'Lyric captions are on, but there are no timed lyric lines yet, so this video would have none. Detect or paste the lyrics in the score editor and re-plan.'
 SKIPPED_TIMINGS = ('interpolated', 'uncertain')   # guessed or unconfirmed windows would caption the wrong moment
 
 

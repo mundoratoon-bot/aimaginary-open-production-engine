@@ -18,7 +18,7 @@ python3 $S --segments segments.json --out film.srt --aspect 9:16   # SRT only
 
 Without `--run` it prints the ffmpeg command. The burned copy is a new file: never write over the clean film.
 
-- Two lines at most: 42 characters per line in 16:9, 32 in 1:1 and 4:5, 24 in 9:16, where captions also sit about 20% up, above the app buttons.
+- Two lines at most: 42 characters per line in 16:9, 30 in 1:1 and 4:5, 24 in 9:16, where captions also sit about 20% up, above the app buttons.
 - Check spelling and accents, then look at a frame of the burned film.
 - Deliver the SRT too, even when captions are burned in.
 - Styled captions: import `scripts/captions.py` from Python. `to_ass([(start, end, text)], width, height, {"style": "bold"})` returns an ASS file; styles are classic, bold, neon and box. Burn it with `-vf ass=file.ass`. Word-by-word animated captions are not covered here.

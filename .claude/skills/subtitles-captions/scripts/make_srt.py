@@ -16,7 +16,7 @@ def stamp(t):
 
 
 # chars per line, font size, bottom margin (libass units: 288 = frame height)
-LOOKS = {"wide": (42, 22, 40), "square": (32, 18, 40), "tall": (24, 14, 58)}
+LOOKS = {"wide": (42, 22, 40), "square": (30, 16, 40), "tall": (24, 14, 58)}
 
 def shape(w, h):
     return "wide" if w / h > 1.2 else "square" if w / h > 0.7 else "tall"
