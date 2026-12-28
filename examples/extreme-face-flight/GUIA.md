@@ -8,7 +8,7 @@ Método original: guía "Extreme Camera Control with AI", de **@sferro21**. Esta
 
 - Una cuenta de Higgsfield con el modelo **HappyWan**.
 - Una foto tuya.
-- El vídeo de cámara ya hecho: [descargar previz](https://github.com/mundoratoon-bot/aimaginary-open-production-engine/raw/claude/laughing-hamilton-6nukho/examples/extreme-face-flight/AIMAGINARY_face_flight_previz_v2.mp4). No hace falta Blender.
+- El vídeo de cámara ya hecho: [descargar previz](AIMAGINARY_face_flight_previz_v2.mp4?raw=true). No hace falta Blender.
 - Una foto macro de un iris real. Sirve [esta, de dominio público](https://commons.wikimedia.org/wiki/File:Lightbrowneye.JPG).
 
 Precio de referencia (28 de diciembre de 2026): 28 créditos por 28 s a 480p. Mira siempre el precio en pantalla antes de generar.
