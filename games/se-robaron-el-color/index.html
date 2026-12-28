@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Se robaron el color</title>
+<meta name="claude:search" content="Juego 3D de mundo abierto en la Ciudad de Panamá, hecho con Three.js y mapas de OpenStreetMap. La ciudad está en gris: vas a pie, te subes a cualquier carro, resuelves acertijos, escapas de las patrullas y cada pista devuelve el color a un barrio. Juego de carros y pistas para móvil y ordenador.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Barlow+Condensed:wght@500;700&family=Lobster&display=block">
+<link rel="stylesheet" href="game.css">
+</head><body>
+<canvas id="c"></canvas><div id="vig"></div><div id="bars"></div>
+<section id="menu"><div class="in">
+  <h1><span>Se robaron</span><b>el color</b></h1>
+  <p id="lead">La Ciudad de Panamá amaneció gris. Alguien dejó seis pistas regadas por la calle. Súbete a lo que encuentres y devuélvele el color.</p>
+  <div id="load"><i></i><span>Abriendo el mapa</span></div>
+  <div id="go" hidden><button id="play" class="big">Jugar</button><button id="cont" class="alt" hidden>Continuar</button></div>
+  <p class="keys" id="help"></p>
+  <p class="cred">Mapa: © OpenStreetMap contributors, Overture Maps Foundation. Personajes y vehículos ficticios.</p>
+</div></section>
+<div id="hud" hidden>
+  <div id="mapbox"><canvas id="mm" width="300" height="300"></canvas></div>
+  <div id="note"><small id="ncount"></small><p id="riddle"></p><div id="heat"><i></i></div><em id="heatw"></em></div>
+  <div id="right"><div id="sir"><i></i><i></i><i></i></div><div id="cans"></div><button id="cine" aria-label="Repetición de cine">Cine</button><button id="pause" aria-label="Pausa">Pausa</button></div>
+  <div id="speed"><b>0</b><span>km/h</span><em></em></div>
+  <div id="act" hidden></div><div id="toast"></div><div id="big"></div>
+  <div id="bust"><i></i><span>¡Te tienen! Muévete</span></div>
+  <div id="touch"><div id="stick"><i></i></div><button data-k="use" id="buse">Robar</button><button data-k="run" id="brun">Correr</button><button data-k="hand" id="bhand">Derrape</button><button data-k="horn" id="bhorn">Pito</button></div>
+</div>
+<section id="panel" hidden><div class="in"><h2></h2><p></p><dl></dl><div class="row"><button id="p1" class="big"></button><button id="p2" class="alt"></button></div></div></section>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="js/game.js"></script>
+</body></html>
