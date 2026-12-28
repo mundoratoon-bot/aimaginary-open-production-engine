@@ -16,14 +16,15 @@ Needs `ffmpeg` and `ffprobe`. Pass the planned length and ratio, and always `--a
 | duration | off by more than max(0.6 s, 5%) |
 | aspect | off by more than 3% |
 | no_audio | `--audio` is set and there is no audio stream |
-| freeze | any freeze of 0.5 s or more, including one that runs to the end |
+| freeze | a freeze of 1 s or more, including one that runs to the end |
+| hold | freezes of 0.5 to 1 s only; common in animation, so treat it as a note |
 | black | any black stretch of 0.1 s or more |
 | cuts | any hard cut inside a single shot |
 | flicker | 95th-percentile luma jump between frames above 12 (0-255) |
-| soft | median blur above 8 |
+| soft | median blur above 10; dark or shallow-focus footage reads higher |
 | clipping | very bright or very dark pixels in 5% or more of the frames; common in normal footage, so treat it as a note |
 
-Pass = score of 70 or more and none of freeze, black or no_audio. An audio stream can still be silent: listen, or check it with `volumedetect`. Thresholds are starting values, not calibrated on real productions.
+Pass = score of 70 or more and none of freeze, black or no_audio. With `--multi-shot`, freeze and black only cost 5 points each, because fades and title cards are normal in a film: look at each time in `freeze_at` and `black_at`. An audio stream can still be silent: listen, or check it with `volumedetect`. Thresholds were checked on 15 generated clips and 2 edited films; none was a known bad take, so they are still provisional.
 
 A failed check never authorises a new generation. Report it, propose the cheapest fix (trim, regrade, add sound) and ask before spending credits.
 

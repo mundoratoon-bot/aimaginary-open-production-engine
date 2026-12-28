@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Model-free shot QC with ffprobe/ffmpeg measurements -> flags + 0-100 score. Stdlib only.
 Original implementation for this collection (MIT). NovaField (AGPL-3.0) was a design reference only; no code copied.
-Modified for AIMAGINARY: catches freezes that run to the end of the clip, a missing audio track fails the shot, --multi-shot.
+Modified for AIMAGINARY: catches freezes that run to the end of the clip, a missing audio track fails the shot, --multi-shot,
+parallel passes, event times, and freezes under 1 s reported as holds.
 
   shot_qc.py <video> [--duration S] [--ratio 16:9] [--audio] [--fps 24] [--static] [--multi-shot] [--json]
-Thresholds are starting values (UNVERIFIED at scale); tune per project.
+Thresholds were checked on 15 generated clips and 2 edited films; tune per project.
 """
 import argparse, json, os, re, shutil, statistics, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(__file__))
 from media_info import media_info
 
-W = {"duration": 15, "aspect": 15, "no_audio": 10, "freeze": 20, "black": 20, "cuts": 15, "flicker": 15, "soft": 10, "clipping": 5}
+W = {"duration": 15, "aspect": 15, "no_audio": 10, "freeze": 20, "hold": 5, "black": 20, "cuts": 15, "flicker": 15, "soft": 10, "clipping": 5}
 FF = shutil.which("ffmpeg") or "ffmpeg"
 
 
@@ -26,30 +28,28 @@ def has_filter(name):
 
 def measure(video, length):
     m = {}
-    _, e = ff(video, "freezedetect=n=0.003:d=0.5")
-    m["freezes"] = [float(x) for x in re.findall(r"freeze_duration: ([\d.]+)", e)]
-    starts = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", e)]
-    if len(starts) > len(m["freezes"]):  # ffmpeg reports no duration for a freeze that is still running at the end
-        m["freezes"].append(round(length - starts[-1], 3))
-    _, e = ff(video, "blackdetect=d=0.1:pix_th=0.10")
-    m["black"] = [float(x) for x in re.findall(r"black_duration:([\d.]+)", e)]
-    _, e = ff(video, "select='gt(scene,0.35)',showinfo")
-    m["cuts"] = len(re.findall(r"pts_time:", e))
-    _, e = ff(video, "signalstats,metadata=mode=print")
-    yavg = [float(x) for x in re.findall(r"lavfi\.signalstats\.YAVG=([\d.]+)", e)]
-    ymax = [float(x) for x in re.findall(r"lavfi\.signalstats\.YMAX=([\d.]+)", e)]
-    ymin = [float(x) for x in re.findall(r"lavfi\.signalstats\.YMIN=([\d.]+)", e)]
+    passes = {"freeze": "freezedetect=n=0.003:d=0.5", "black": "blackdetect=d=0.1:pix_th=0.10", "cuts": "select='gt(scene,0.35)',showinfo",
+              "stats": "signalstats,metadata=mode=print"}
+    if has_filter("blurdetect"):  # slow at 1080p, so sample two frames per second in anything longer than a minute
+        passes["blur"] = ("fps=2," if length > 60 else "") + "blurdetect,metadata=mode=print"
+    limit = max(300, length * 10)
+    with ThreadPoolExecutor(3) as pool:
+        log = dict(zip(passes, pool.map(lambda vf: ff(video, vf, limit)[1], passes.values())))
+    m["freezes"] = [float(x) for x in re.findall(r"freeze_duration: ([\d.]+)", log["freeze"])]
+    m["freeze_at"] = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", log["freeze"])]
+    if len(m["freeze_at"]) > len(m["freezes"]):  # ffmpeg reports no duration for a freeze that is still running at the end
+        m["freezes"].append(round(length - m["freeze_at"][-1], 3))
+    m["black"] = [float(x) for x in re.findall(r"black_duration:([\d.]+)", log["black"])]
+    m["black_at"] = [float(x) for x in re.findall(r"black_start:([\d.]+)", log["black"])]
+    m["cuts"] = len(re.findall(r"pts_time:", log["cuts"]))
+    yavg, ymax, ymin = ([float(x) for x in re.findall(rf"lavfi\.signalstats\.{k}=([\d.]+)", log["stats"])] for k in ("YAVG", "YMAX", "YMIN"))
     jumps = sorted(abs(b - a) for a, b in zip(yavg, yavg[1:]))
     m["flicker_p95"] = jumps[int(0.95 * (len(jumps) - 1))] if jumps else 0.0
     n = max(1, len(ymax))
     m["clip_frac"] = (sum(1 for v in ymax if v >= 250) + sum(1 for v in ymin if v <= 5)) / (2 * n) if ymax else 0.0
     m["frames"] = len(yavg)
-    if has_filter("blurdetect"):
-        _, e = ff(video, "blurdetect,metadata=mode=print")
-        b = [float(x) for x in re.findall(r"lavfi\.blur=([\d.]+)", e)]
-        m["blur_median"] = statistics.median(b) if b else None
-    else:
-        m["blur_median"] = None
+    blur = [float(x) for x in re.findall(r"lavfi\.blur=([\d.]+)", log.get("blur", ""))]
+    m["blur_median"] = statistics.median(blur) if blur else None
     return m
 
 
@@ -60,14 +60,14 @@ def evaluate(info, m, duration=None, ratio=None, audio=False, static=False, mult
         w, h = (int(x) for x in ratio.split(":"))
         if abs(info["width"] / info["height"] - w / h) > 0.03 * w / h: f.append("aspect")
     if audio and not info["has_audio"]: f.append("no_audio")
-    if m["freezes"] and not static: f.append("freeze")
+    if m["freezes"] and not static: f.append("freeze" if max(m["freezes"]) >= 1 else "hold")
     if m["black"]: f.append("black")
     if m["cuts"] > 0 and not multi_shot: f.append("cuts")
     if m["flicker_p95"] > 12: f.append("flicker")
-    if m["blur_median"] is not None and m["blur_median"] > 8: f.append("soft")
+    if m["blur_median"] is not None and m["blur_median"] > 10: f.append("soft")
     if m["clip_frac"] >= 0.05: f.append("clipping")
-    score = max(0, 100 - sum(W[x] for x in f))
-    return {"flags": f, "score": score, "pass": score >= 70 and not {"freeze", "black", "no_audio"} & set(f)}
+    score = max(0, 100 - sum(5 if multi_shot and x in ("freeze", "black") else W[x] for x in f))  # fades and cards are normal in a film
+    return {"flags": f, "score": score, "pass": score >= 70 and not ({"no_audio"} if multi_shot else {"no_audio", "freeze", "black"}) & set(f)}
 
 
 def main(argv=None):
