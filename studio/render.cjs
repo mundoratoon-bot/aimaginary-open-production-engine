@@ -1,0 +1,12 @@
+// node render.cjs [--still 1,4.5] [--fps 60] [--out salida.mp4]   · determinista, sin créditos
+const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path'),os=require('os'),{execFileSync,spawnSync}=require('child_process');
+const arg=(k,d)=>{const i=process.argv.indexOf('--'+k);return i<0?d:process.argv[i+1]},D=__dirname;process.chdir(D);
+(async()=>{const E=JSON.parse(fs.readFileSync('edit.json')),fps=+arg('fps',E.fps),dur=E.pulsos*60/E.bpm;execFileSync('python3',['audio.py'],{stdio:'inherit'});
+ const act=arg('actor','assets/actor');fs.writeFileSync('actor.json',JSON.stringify(fs.readdirSync(act).filter(f=>/\.(png|webp)$/.test(f)).sort().map(f=>act+'/'+f)));
+ const srv=http.createServer((q,r)=>{const f=path.join(D,decodeURIComponent(q.url.split('?')[0]));if(!f.startsWith(D+path.sep)||!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.woff2':'font/woff2'}[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r)});await new Promise(r=>srv.listen(0,'127.0.0.1',r));
+ const still=arg('still'),out=fs.mkdtempSync(path.join(os.tmpdir(),'studio-')),list=still?still.split(',').map(b=>+b*60/E.bpm):Array.from({length:Math.round(dur*fps)},(_,i)=>i/fps);
+ const nw=still?1:Math.max(1,Math.min(4,os.cpus().length));let next=0,done=0;
+ await Promise.all(Array.from({length:nw},async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:1920,height:1080}});p.on('pageerror',e=>{console.error('ERROR',e.message);process.exitCode=1});await p.goto(`http://127.0.0.1:${srv.address().port}/studio.html`);await p.waitForFunction('window.ready',null,{timeout:120000});
+  while(next<list.length){const i=next++;await p.evaluate(t=>pinta(t),list[i]);await p.screenshot({path:`${out}/${String(i).padStart(5,'0')}.jpg`,type:'jpeg',quality:95});if(++done%60===0)console.log(done+'/'+list.length)}await b.close()}));srv.close();
+ if(still){console.log(out);return}
+ const o=arg('out','salida.mp4');spawnSync('ffmpeg',['-v','error','-y','-framerate',fps,'-i',out+'/%05d.jpg','-i','audio.wav','-af','loudnorm=I=-14:TP=-1.5:LRA=11','-ar','48000','-c:v','libx264','-crf','17','-preset','medium','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','256k','-shortest','-movflags','+faststart',o],{stdio:'inherit'});fs.rmSync(out,{recursive:true});console.log(o)})();

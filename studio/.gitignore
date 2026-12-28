@@ -1,0 +1,7 @@
+assets/actor/
+actor.json
+audio.wav
+audio.json
+node_modules/
+tools/actor3d.b.js
+*.mp4
