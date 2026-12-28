@@ -262,6 +262,20 @@ def logobg(i):
     glow=np.exp(-(((XX-960)/900)**2+((YY-520)/480)**2)*1.3)[...,None]*(30 if i<36 else 70); b=b+glow*np.array([.93,.98,1.],np.float32)
     b=blend(b,fill((0,0,0)),halftone(np.clip(lum(f)[...,None]*np.ones(3,np.float32)*1.5,0,255),None,15,gain=1.)*.6)
     return b
+HANDLE='@panamanian_deathmatch'; HW=0; _HS=None
+def handle():
+    """letras del @ por separado, a doble tamaño, tipografía limpia (se tiene que leer): crema, 'deathmatch' en rojo"""
+    global _HS,HW
+    if _HS is None:
+        ft=ImageFont.truetype('fonts/Anton-Regular.ttf',168); tr=9; xs=[]; x=0
+        for ch in HANDLE: w=70 if ch=='_' else ft.getlength(ch); xs.append((x,w)); x+=w+tr
+        HW=(x-tr)/2; _HS=[]
+        for j,(ch,(x,w)) in enumerate(zip(HANDLE,xs)):
+            im=Image.new('RGBA',(int(w)+40,300),(0,0,0,0)); d=ImageDraw.Draw(im); col=(255,60,50,255) if ch=='@' or j>HANDLE.index('_') else (250,246,236,255)
+            if ch=='_': d.rectangle([20,214,20+w,232],fill=col)
+            else: d.text((20,20),ch,font=ft,fill=col)
+            A=np.array(im); _HS.append((A[...,[2,1,0,3]],(x+w/2)/2-HW/2))
+    return _HS
 def s_logo(i):
     b=logobg(i); sl=speedlines(200+i//3,cx=LX,cy=LY,n=140,r0=.8); b=blend(b,fill(WHITE),sl*(.35 if i<36 else .16+hit(i-36,.6,.2)))
     sh=0;fl=0;ca=2
@@ -292,13 +306,24 @@ def s_logo(i):
             a=r.uniform(0,2*np.pi); v=r.uniform(26,80); d=v*q**.72*3+150; x,y=LX+np.cos(a)*d*1.3,LY+np.sin(a)*d+.35*q*q; sz=r.uniform(6,24)*max(1-q/46,0); rr=r.uniform(0,6)+q*r.uniform(-.5,.5); c=[RED,BLUE,WHITE,CREAM][j%4]
             if sz>1: cv2.fillPoly(b,[np.array([[x+np.cos(rr+u)*sz*w,y+np.sin(rr+u)*sz*w] for u,w in ((0,1.6),(2.2,.8),(4.1,1.))]).astype(np.int32)],c,cv2.LINE_AA)
         wob=2.2*np.exp(-q*.12)*np.sin(q*.9)
-        P=lambda t:dict(x=LX,y=LY,sc=LS*2*(p),rz=wob*.5,ry=3.5*np.sin((q-10)*.045),rx=2*np.sin(q*.05))
+        up=(lambda t:out_back((t-71)/6,1.3) if t>71 else 0.)
+        P=lambda t:dict(x=LX,y=LY-62*up(t),sc=LS*2*(p)*(1-.115*up(t)),rz=wob*.5,ry=3.5*np.sin((q-10)*.045),rx=2*np.sin(q*.05))
         b=put(b,FULLH,P,i,1,shadow=22)
         for a in (45,84):                  # shine sweep, clipped to the logo
             if a<=i<a+13:
                 L=layer(FULLH,[P(i)]); u=(XX+YY*.45); c0=lerp(-300,2700,(i-a)/12); band=np.exp(-((u-c0)/75)**2)+.5*np.exp(-((u-c0+170)/28)**2); b=b+(band*L[...,3]/255*(L[...,:3].max(2)>60)*190)[...,None]
         if i>=54:
-            s=word('LA SAGA',WHITE,150,seed=160,cuts=12,plate=10,rim=5,track=16); b=put(b,s,lambda t:dict(x=1590,y=962,sc=.86*slam(t-54,5.,d=3)*(1+(hit(i-72,.12) if i>=72 else 0)),rz=-6),i,4,shadow=10)
+            s=word('LA SAGA',WHITE,150,seed=160,cuts=12,plate=10,rim=5,track=16); b=put(b,s,lambda t:dict(x=1590+20*up(t),y=962-190*up(t),sc=.86*slam(t-54,5.,d=3)*(1-.2*up(t)),rz=-6),i,4,shadow=10)
+        if i>=72:                          # @ de la saga: barra roja/azul que barre + letras en ráfaga
+            hs=handle(); hw=HW*1.0; e=out_expo((i-72+.8)/5); cy=972; x0=960-hw/2-70; x1=x0+(hw+140)*e; sk=26
+            bar=np.zeros((H,W),np.uint8); cv2.fillPoly(bar,[np.array([[x0+sk,cy-62],[x1+sk,cy-62],[x1-sk,cy+62],[x0-sk,cy+62]]).astype(np.int32)],255,cv2.LINE_AA); bar=bar.astype(np.float32)/255
+            rim=cv2.dilate(bar,np.ones((13,13))); b=blend(b,fill(CREAM),rim); b=blend(b,fill((14,10,10)),cv2.dilate(bar,np.ones((3,3))))
+            tick=np.clip(1-np.abs(XX-(x0+38)+(YY-cy)*sk/62)/16,0,1)*bar; tick2=np.clip(1-np.abs(XX-(x0+66)+(YY-cy)*sk/62)/9,0,1)*bar; b=blend(b,fill(RED),np.clip(tick*4,0,1)); b=blend(b,fill(BLUE),np.clip(tick2*4,0,1))
+            for j,(im,cx) in enumerate(hs):
+                t0=73+j*.24
+                if i<t0-.5: continue
+                b=put(b,im,lambda t,cx=cx,t0=t0:dict(x=960+30+cx,y=cy+(1-out_expo((t-t0+.6)/3))*90*(-1)**j,sc=.5*(1+1.6*(1-out_expo((t-t0+.6)/3)))),i,3,op=clamp((i-t0+1)/1.2))
+            if 90<=i<104: c=lerp(x0-100,x1+100,(i-90)/12); b=b+(np.exp(-((XX+YY*.4-cy*.4-c)/45)**2)*bar*150)[...,None]
         sh=max(hit(q,60,.33),hit(i-54,20) if i>=54 else 0,hit(i-72,34) if i>=72 else 0); fl=max(hit(q,1.,.75),hit(i-72,.45,1.) if i>=72 else 0); ca=2+sh*.4
         if i in (53,54,71,72,73): b=glitch(b,i,90,16)
     o=finish(b,i,shake=sh,flash=fl,ca=ca)

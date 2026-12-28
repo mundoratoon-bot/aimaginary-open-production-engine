@@ -1,7 +1,7 @@
 """Mezcla de 15 s: música de la serie cuadrada a 160 BPM + SFX sincronizados a cada golpe (frames a 24 fps)."""
 import subprocess,glob,sys,numpy as np,soundfile as sf
 from scipy.signal import butter,sosfilt,sosfiltfilt,fftconvolve
-SR=48000; N=15*SR; F=SR//24; R=np.random.default_rng(7)
+SR=48000; N=15*SR; F=SR//24; R=np.random.default_rng(7); VG=.66
 def load(p): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',p,'-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32).reshape(-1,2).astype(np.float64)
 T=lambda d:np.arange(int(d*SR))/SR
 def filt(x,lo=None,hi=None):
@@ -82,12 +82,21 @@ add(279,whoosh(.2),.4,end=True); add(279,impact(.7,200,40),1.,dk=.6); add(279,RB
 add(285,thunder(.5),.75,dk=.4); add(289,riser(.45),.35,end=True)
 add(289,boom(2.1),1.25,dk=.8); add(289,RB[2],.75); add(289,thunder(1.1),.5); add(289,glass(.7),.2)
 add(297,shine(),.13,pan=-.3); add(306,whoosh(.2),.35,end=True); add(306,impact(),.85,dk=.55); add(306,RB[3],.35)
+for j in range(23): add(325+.24*j,click(1.6),.16,pan=-.6+1.2*j/22)      # tecleo del @
 add(324,whoosh(.4,300,4000),.45,end=True); add(324,boom(1.45),1.2,dk=.5); add(324,RB[2],.6); add(324,gong(1.4),.4); add(336,shine(),.12,pan=.3)
 # --- reverb corta en SFX, silencio seco antes del logo
 ir=filt(noise(.9),300,6000)*np.exp(-T(.9)*6.5); ir2=filt(noise(.9),300,6000)*np.exp(-T(.9)*6.5); s=.09/np.sqrt((ir**2).sum())
 wet=np.stack([fftconvolve(fx[:,0],ir*s*1.6),fftconvolve(fx[:,1],ir2*s*1.6)],1)[:len(fx)]
 gate=np.ones(len(fx)); a,b=int(249.4*F),252*F; gate[a:b]=.02; gate[a-480:a]=np.linspace(1,.02,480)
-out=(mu*duck[:,None]*.62+(fx+wet)*.62*gate[:,None])[:N]
+# --- locución: manda ella; música y SFX se apartan (rápido) solo mientras habla
+from scipy.ndimage import maximum_filter1d,uniform_filter1d
+vo=sf.read('vo/voz.wav')[0]; vr=sf.read('vo/voz_rev.wav')[0]; env=uniform_filter1d(maximum_filter1d(np.abs(vo),int(.05*SR)),int(.03*SR)); env=np.clip(env/.25,0,1)
+vs=np.stack([vo,vo],1)*VG+vr*VG*.8
+mid=lambda x:sosfiltfilt(butter(1,[500,4500],'band',fs=SR,output='sos'),x,axis=0)       # el hueco se abre sobre todo en la zona de la voz
+M=(mu*duck[:,None]*.62)[:N]; X=((fx+wet)*.62*gate[:,None])[:N]
+bed=M*(1-.28*env)[:,None]+X*(1-.10*env)[:,None]; bed=bed-mid(bed)*(.38*env)[:,None]
+g2=gate[:N].copy(); vs[:,:]*=np.maximum(g2,.0)[:,None]
+out=(bed+vs)*.86
 def limit(x,c=.84):
     from scipy.ndimage import minimum_filter1d,uniform_filter1d
     g=np.minimum(1,c/(np.abs(x).max(1)+1e-9)); w=int(.006*SR)|1; g=uniform_filter1d(minimum_filter1d(g,w),w); return x*g[:,None]
@@ -95,3 +104,4 @@ out=limit(np.tanh(out*.95)/.95*float(sys.argv[1]) if len(sys.argv)>1 else np.tan
 out[-3600:]*=np.linspace(1,0,3600)[:,None]
 sf.write('audio_mix.wav',out,SR,subtype='PCM_24'); print('pico dBFS',20*np.log10(np.abs(out).max()))
 for n,x in (('musica',(mu*duck[:,None])[:N]*.62),('sfx',((fx+wet)*gate[:,None])[:N]*.62)): print(n,[int(20*np.log10(np.sqrt((x[i*18000:(i+1)*18000]**2).mean())+1e-6)) for i in range(40)])
+b=np.sqrt((sosfiltfilt(butter(2,[300,4000],'band',fs=SR,output='sos'),bed,axis=0)**2).mean(1)); v=np.sqrt((sosfiltfilt(butter(2,[300,4000],'band',fs=SR,output='sos'),vs,axis=0)**2).mean(1)); h=9000; print('voz-fondo dB (300-4k)',[int(20*np.log10(np.sqrt((v[i*h:(i+1)*h]**2).mean()/(b[i*h:(i+1)*h]**2).mean())+1e-3)) for i in range(80)])
