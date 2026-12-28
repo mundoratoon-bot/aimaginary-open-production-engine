@@ -9,6 +9,7 @@ dist/
 *.mp4
 *.mov
 *.wav
+revision/
 *.prproj
 *.aep
 *.blend

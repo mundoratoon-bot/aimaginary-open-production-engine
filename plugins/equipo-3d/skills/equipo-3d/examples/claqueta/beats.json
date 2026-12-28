@@ -1,0 +1,16 @@
+{
+ "bpm": 120, "duracion": 8,
+ "musica": { "desde": 1.5, "sube": 6, "fin": 7.75, "ganancia": 0.75 },
+ "golpes": [
+  { "t": 0.45, "tipo": "blip", "ganancia": 0.45 },
+  { "t": 1.0, "tipo": "caida", "ganancia": 0.5 }, { "t": 1.0, "tipo": "impacto", "ganancia": 1.0 },
+  { "t": 1.5, "tipo": "blip", "ganancia": 0.25, "pan": -0.4 }, { "t": 1.76, "tipo": "blip", "ganancia": 0.25, "pan": 0.4 },
+  { "t": 2.0, "tipo": "paso", "ganancia": 0.6, "pan": 0.15 }, { "t": 2.5, "tipo": "paso", "ganancia": 0.6, "pan": -0.15 },
+  { "t": 3.0, "tipo": "paso", "ganancia": 0.65, "pan": 0.15 }, { "t": 3.5, "tipo": "paso", "ganancia": 0.7, "pan": -0.15 },
+  { "t": 4.0, "tipo": "paso", "ganancia": 0.7, "pan": 0.15 },
+  { "t": 4.4, "tipo": "salto", "ganancia": 0.6 }, { "t": 5.0, "tipo": "giro", "ganancia": 0.5 }, { "t": 5.0, "tipo": "impacto", "ganancia": 0.85 },
+  { "t": 5.4, "tipo": "carraca", "ganancia": 0.4 },
+  { "t": 6.0, "tipo": "claqueta", "ganancia": 1.1 }, { "t": 6.0, "tipo": "luces", "ganancia": 0.7 }, { "t": 6.05, "tipo": "confeti", "ganancia": 0.5 },
+  { "t": 7.0, "tipo": "campana", "ganancia": 0.35 }
+ ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "equipo-3d",
+  "version": "0.1.0",
+  "description": "Equipo de 6 agentes que hacen cortos y comerciales 3D por código: diseñador, constructor, cámara, animador, sonido e inspector. Cada uno entrega un archivo al siguiente y el inspector devuelve lo que falla. Sin créditos de generación.",
+  "license": "MIT"
+}

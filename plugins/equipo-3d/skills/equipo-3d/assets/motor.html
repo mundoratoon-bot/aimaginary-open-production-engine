@@ -1,0 +1,55 @@
+<!doctype html><meta charset="utf-8"><title>Equipo 3D</title>
+<style>@font-face{font-family:Anton;src:url(/motor/Anton-Regular.woff2)}html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}#gl{position:absolute;left:-99999px}</style>
+<canvas id="out"></canvas>
+<script type="importmap">{"imports":{"three":"/motor/three.bundle.js","kit":"/motor/kit.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import * as kit from 'kit';
+window.__error = null;
+addEventListener('unhandledrejection', e => window.__error = String(e.reason?.stack || e.reason));
+window.__iniciar = async ({ ancho, alto, fps, muestras }) => {
+  await document.fonts.load('40px Anton');
+  const [P, E, M, C] = await Promise.all(['personaje', 'escena', 'movimiento', 'camara'].map(n => import(`/proyecto/${n}.js`)));
+  const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+  renderer.domElement.id = 'gl'; document.body.append(renderer.domElement);
+  renderer.setPixelRatio(1); renderer.setSize(ancho, alto);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, ancho / alto, .05, 120);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new THREE.RoomEnvironment(), .04).texture;
+  const personaje = P.crear(THREE, kit); scene.add(personaje.raiz);
+  const escena = E.crear(THREE, kit, { scene, renderer, eventos: M.eventos });
+  const comp = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(ancho, alto, { type: THREE.HalfFloatType, samples: 4 }));
+  comp.addPass(new THREE.RenderPass(scene, cam));
+  const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(ancho / 2, alto / 2), .35, .6, 1); comp.addPass(bloom);
+  comp.addPass(new THREE.OutputPass());
+  const out = document.getElementById('out'); out.width = ancho; out.height = alto; const g = out.getContext('2d', { alpha: false });
+  const poner = t => {
+    const pose = M.pose(t); personaje.poner(pose); escena.actualizar(t);
+    const c = C.camara(t, { pose, relacion: ancho / alto });
+    cam.position.set(...c.pos); cam.up.set(0, 1, 0); cam.lookAt(...c.mira); cam.rotateZ(c.roll || 0);
+    if (cam.fov !== (c.fov || 35)) { cam.fov = c.fov || 35; cam.updateProjectionMatrix(); }
+    renderer.toneMappingExposure = (escena.exposicion ?? 1); bloom.strength = escena.bloom ?? .35;
+    scene.updateMatrixWorld(true); cam.updateMatrixWorld(true); return { pose, c };
+  };
+  // Desenfoque de movimiento: media de `muestras` instantes con obturador de 180°.
+  window.__cuadro = i => {
+    for (let k = 0; k < muestras; k++) {
+      poner(Math.max(0, i / fps + (muestras > 1 ? (k / muestras - .5) * .5 / fps : 0))); comp.render();
+      g.globalAlpha = 1 / (k + 1); g.drawImage(renderer.domElement, 0, 0);
+    }
+    g.globalAlpha = 1;
+  };
+  window.__medir = i => {
+    const { pose, c } = poner(i / fps), caja = new THREE.Box3().setFromObject(personaje.raiz, true);
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+    for (let k = 0; k < 8; k++) {
+      const v = new THREE.Vector3(k & 1 ? caja.max.x : caja.min.x, k & 2 ? caja.max.y : caja.min.y, k & 4 ? caja.max.z : caja.min.z).project(cam);
+      x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+    }
+    return { t: i / fps, suelo: caja.min.y, pantalla: [x0, x1, y0, y1], cam: c.pos, mira: c.mira, fov: c.fov || 35, corte: !!c.corte, fuera: !!pose.fuera, pies: pose.pies?.map(p => p.p), pos: pose.pos };
+  };
+  return { duracion: M.duracion, eventos: M.eventos };
+};
+window.__listo = true;
+</script>

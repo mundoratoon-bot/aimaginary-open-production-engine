@@ -1,0 +1,1 @@
+../../plugins/equipo-3d/agents/equipo3d-animador.md
