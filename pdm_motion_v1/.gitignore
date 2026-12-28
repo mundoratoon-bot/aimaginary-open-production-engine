@@ -1,0 +1,10 @@
+__pycache__/
+src/
+mus/
+mattes/
+layers/
+fonts/
+*.png
+*.wav
+*.mp4
+*.zip
