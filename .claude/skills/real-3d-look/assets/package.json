@@ -1,0 +1,9 @@
+{
+  "name": "real-3d-look",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@pmndrs/assets": "1.7.0",
+    "three": "0.187.0"
+  }
+}
