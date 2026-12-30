@@ -43,4 +43,6 @@ Quoted 2026-12-30: 8 s at 480p, 8 credits. It takes image and video references t
 3. Grey flight as `video_references`, approved photos as `image_references`, and a prompt that says the video is only a diagram of the camera move.
 4. Compare the result with the 3D flight at the same seconds, then upscale the approved clip.
 
+**Tested 2026-12-30** on an 8 s flight over Panama City: photos of frames 0, 96 and 191 (4.5 credits), then one 480p clip (8). Six frames compared with the 3D flight: same camera path and same main towers at the same seconds, filmed look. Make the photo with the most towers first and give it to the others as the light reference. Watch for: the photo step added a low spit of land that was not in the 3D, and it stayed in the clip; native sound came back very quiet (mean -38.7 dB), so raise it with ffmpeg.
+
 **Not tested here:** Blender, and Kling video-edit with a guide video plus start and end images together. Confirm in the model's schema before paying.
